@@ -17,6 +17,7 @@ import { Feather as Icon } from '@expo/vector-icons';
 import { CalendarEvent, EventType, EventStatus } from '../types/calendar';
 import { DUMMY_YAJMANS } from '../data/mockCalendar';
 import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from './CalendarDateModal';
 
 const PRIMARY_MAROON = '#8B1D1D';
 const SOFT_ROSE_BG = '#FFF0ED';
@@ -67,6 +68,8 @@ const EventModal: React.FC<EventModalProps> = ({
   const [yajmanPhone, setYajmanPhone] = useState('');
   const [showYajmanPicker, setShowYajmanPicker] = useState(false);
   const [datePickerVisible, setDatePickerVisible] = useState(false);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
+  const [pickedDateStr, setPickedDateStr] = useState('');
 
   useEffect(() => {
     if (initialData) {
@@ -219,25 +222,35 @@ const EventModal: React.FC<EventModalProps> = ({
                     <Icon name="chevron-right" size={15} color={textSecondary} />
                   </TouchableOpacity>
 
-                  <DatePicker
-                    modal
-                    open={datePickerVisible}
-                    theme={isDark ? 'dark' : 'light'}
-                    date={new Date()}
-                    mode="datetime"
+                  <CalendarDateModal
+                    visible={datePickerVisible}
+                    title={isHi ? 'दिनांक चुनें' : 'Select Date'}
                     onConfirm={date => {
                       setDatePickerVisible(false);
-                      let hours = date.getHours();
-                      const ampm = hours >= 12 ? 'PM' : 'AM';
-                      hours = hours % 12;
-                      hours = hours ? hours : 12;
-                      const minutes = String(date.getMinutes()).padStart(2, '0');
                       const dateStr = `${String(date.getDate()).padStart(2, '0')}/${String(
                         date.getMonth() + 1
                       ).padStart(2, '0')}/${date.getFullYear()}`;
-                      setTime(`${dateStr} ${String(hours).padStart(2, '0')}:${minutes} ${ampm}`);
+                      setPickedDateStr(dateStr);
+                      setTimePickerVisible(true);
                     }}
                     onCancel={() => setDatePickerVisible(false)}
+                  />
+
+                  <DatePicker
+                    modal
+                    open={timePickerVisible}
+                    theme={isDark ? 'dark' : 'light'}
+                    date={new Date()}
+                    mode="time"
+                    locale="en_GB"
+                    is24hourSource="locale"
+                    onConfirm={date => {
+                      setTimePickerVisible(false);
+                      const hours = String(date.getHours()).padStart(2, '0');
+                      const minutes = String(date.getMinutes()).padStart(2, '0');
+                      setTime(`${pickedDateStr} ${hours}:${minutes}`);
+                    }}
+                    onCancel={() => setTimePickerVisible(false)}
                   />
 
                   {/* Yajman Selection */}

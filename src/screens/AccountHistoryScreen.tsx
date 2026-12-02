@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Feather as Icon } from '@expo/vector-icons';
-import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from 'react-i18next';
@@ -519,12 +519,9 @@ const AccountHistoryScreen = () => {
         }
       />
 
-      <DatePicker
-        modal
-        open={isDatePickerOpen}
-        theme={isDark ? 'dark' : 'light'}
+      <CalendarDateModal
+        visible={isDatePickerOpen}
         date={customDate || new Date()}
-        mode="date"
         onConfirm={(date) => {
           setIsDatePickerOpen(false);
           setCustomDate(date);

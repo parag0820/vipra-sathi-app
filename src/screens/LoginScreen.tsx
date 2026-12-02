@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather as Icon } from '@expo/vector-icons';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { axiosInstance } from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -35,7 +35,7 @@ const LoginScreen = ({ navigation }: any) => {
 
   const handleLogin = async () => {
     if (!mobileNumber || mobileNumber.length < 10) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'Invalid Number',
         text2: 'Please enter a valid 10-digit mobile number',
@@ -43,7 +43,7 @@ const LoginScreen = ({ navigation }: any) => {
       return;
     }
     if (!password) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'Missing Password',
         text2: 'Please enter your password',
@@ -130,7 +130,7 @@ const LoginScreen = ({ navigation }: any) => {
         token
       );
 
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'Welcome!',
         text2: 'You have successfully logged in.',

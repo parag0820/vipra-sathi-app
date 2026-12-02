@@ -53,6 +53,7 @@ const GRID_SERVICES: ServiceItem[] = [
   { id: '2', labelKey: 'calendar', fallbackLabel: 'कैलेंडर', screen: 'Calendar', featherIcon: 'calendar' },
   { id: '10', labelKey: 'history', fallbackLabel: 'इतिहास', screen: 'History', mciIcon: 'history' },
   { id: '12', labelKey: 'subscription', fallbackLabel: 'सदस्यता', screen: 'Subscription', mciIcon: 'crown-outline' },
+  { id: '13', labelKey: 'help_center', fallbackLabel: 'सहायता केंद्र', screen: 'HelpCenter', featherIcon: 'help-circle' },
 ];
 
 const HI_DAYS = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
@@ -185,10 +186,16 @@ const HomeScreen = () => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return GRID_SERVICES;
     return GRID_SERVICES.filter((item) => {
-      const label = t(`quick_actions.${item.labelKey}`, item.fallbackLabel).toLowerCase();
+      const label = (
+        item.labelKey === 'help_center'
+          ? isHindi
+            ? 'सहायता केंद्र'
+            : 'Help Center'
+          : t(`quick_actions.${item.labelKey}`, item.fallbackLabel)
+      ).toLowerCase();
       return label.includes(q) || item.fallbackLabel.toLowerCase().includes(q) || item.labelKey.includes(q);
     });
-  }, [searchQuery, t]);
+  }, [searchQuery, t, isHindi]);
 
   // Chunk into 2-column rows for the clean card grid
   const serviceRows = useMemo(() => {
@@ -219,17 +226,14 @@ const HomeScreen = () => {
           },
         ]}
       >
-        {/* Row 1: Brand Logo + Greeting on Left, Actions + Avatar on Right */}
+        {/* Row 1: Brand Logo on Left, Actions + Avatar on Right */}
         <View style={styles.headerTopRow}>
           <View style={styles.brandCol}>
             <Image
               source={require('../../assets/logo.png')}
-              style={styles.brandLogo}
+              style={[styles.brandLogo, isDark && { tintColor: '#FFFFFF' }]}
               resizeMode="contain"
             />
-            <Text style={[styles.greetingText, { color: textPrimary }]} numberOfLines={1}>
-              {t('home.namaste', 'नमस्ते,')} {cleanUserName}
-            </Text>
           </View>
 
           <View style={styles.headerActions}>
@@ -260,14 +264,11 @@ const HomeScreen = () => {
           </View>
         </View>
 
-        {/* Row 2: Dharma/Location Pill + Language Selector */}
+        {/* Row 2: Namaste User (previous text look, same left alignment) + Language Selector */}
         <View style={styles.headerMetaRow}>
-          <View style={styles.locationPill}>
-            <Icon name="sun" size={11} color="#FFFFFF" style={{ marginRight: 5 }} />
-            <Text style={styles.locationPillText} numberOfLines={1}>
-              {t('home.dharma_seva', 'धर्म सेवा ही परम सेवा है')}
-            </Text>
-          </View>
+          <Text style={[styles.greetingText, { color: textPrimary, flex: 1, marginRight: 8 }]} numberOfLines={1}>
+            {t('home.namaste', 'नमस्ते,')} {cleanUserName}
+          </Text>
 
           <TouchableOpacity
             style={styles.langPillBtn}
@@ -317,43 +318,7 @@ const HomeScreen = () => {
           )}
         </View>
 
-        {/* Quick 3 Action Strip (Booking / Calculator / Account) */}
-        <View style={styles.quickActionStrip}>
-          <TouchableOpacity
-            style={[styles.quickStripCard, { backgroundColor: surfaceBg, borderColor: borderDynamic }]}
-            onPress={() => navigation.navigate('Calendar')}
-            activeOpacity={0.75}
-          >
-            <Icon name="calendar" size={14} color={accentColor} />
-            <Text style={[styles.quickStripText, { color: textPrimary }]} numberOfLines={1}>
-              + {t('quick_actions.calendar', 'बुकिंग')}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.quickStripCard, { backgroundColor: surfaceBg, borderColor: borderDynamic }]}
-            onPress={() => navigation.navigate('DakshinaCalculator')}
-            activeOpacity={0.75}
-          >
-            <MaterialCommunityIcons name="calculator-variant-outline" size={15} color={accentColor} />
-            <Text style={[styles.quickStripText, { color: textPrimary }]} numberOfLines={1}>
-              {t('quick_actions.dakshina', 'कैलकुलेटर')}
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.quickStripCard, { backgroundColor: surfaceBg, borderColor: borderDynamic }]}
-            onPress={() => navigation.navigate('AccountManagerDashboard')}
-            activeOpacity={0.75}
-          >
-            <MaterialCommunityIcons name="chart-bar" size={15} color={accentColor} />
-            <Text style={[styles.quickStripText, { color: textPrimary }]} numberOfLines={1}>
-              + {t('quick_actions.account', 'आय/खर्च')}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Section 1: Daily Spiritual Card */}
+        {/* Section 1: Daily Spiritual Quote & Mantra */}
         <View
           style={[
             styles.spiritualCard,
@@ -362,21 +327,15 @@ const HomeScreen = () => {
         >
           <View style={styles.spiritualTopRow}>
             <View style={styles.spiritualContent}>
-              <View style={[styles.spiritualTag, { backgroundColor: iconBoxBg }]}>
-                <Icon name="sun" size={11} color={accentColor} />
-                <Text style={[styles.spiritualTagText, { color: accentColor }]}>
-                  {t('home.spiritual_card', 'Daily Spiritual Card')}
-                </Text>
-              </View>
               <Text style={[styles.quoteText, { color: textPrimary }]}>
                 {spiritualCard?.thought?.content
                   ? spiritualCard.thought.content.startsWith('"')
                     ? spiritualCard.thought.content
                     : `"${spiritualCard.thought.content}"`
                   : t(
-                      'home.daily_quote',
-                      '"Inner peace begins when you choose not to allow another person or event to control your emotions."'
-                    )}
+                    'home.daily_quote',
+                    '"Inner peace begins when you choose not to allow another person or event to control your emotions."'
+                  )}
               </Text>
             </View>
           </View>
@@ -434,7 +393,12 @@ const HomeScreen = () => {
                     ]}
                   >
                     {row.map((item, colIndex) => {
-                      const label = t(`quick_actions.${item.labelKey}`, item.fallbackLabel);
+                      const label =
+                        item.labelKey === 'help_center'
+                          ? isHindi
+                            ? 'सहायता केंद्र'
+                            : 'Help Center'
+                          : t(`quick_actions.${item.labelKey}`, item.fallbackLabel);
                       const isLeft = colIndex === 0;
                       return (
                         <TouchableOpacity
@@ -771,29 +735,29 @@ const styles = StyleSheet.create({
   },
   headerWrapper: {
     paddingHorizontal: 16,
-    paddingBottom: 10,
+    paddingBottom: 5,
     borderBottomWidth: 1,
   },
   headerTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   brandCol: {
     flex: 1,
     paddingRight: 10,
+    justifyContent: 'center',
   },
   brandLogo: {
-    width: 136,
-    height: 36,
+    width: 110,
+    height: 44,
+    marginLeft: -10,
     alignSelf: 'flex-start',
-    marginBottom: 2,
   },
   greetingText: {
-    fontSize: 11.5,
+    fontSize: 12,
     fontWeight: '600',
-    marginTop: 1,
   },
   headerActions: {
     flexDirection: 'row',

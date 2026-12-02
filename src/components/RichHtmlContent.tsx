@@ -1,10 +1,13 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
+export type TextAlignType = 'left' | 'center' | 'right' | 'justify';
+
 interface RichHtmlContentProps {
   html: string;
   baseFontSize?: number;
   isDark?: boolean;
+  defaultTextAlign?: TextAlignType;
 }
 
 type BlockType = 'h1' | 'h2' | 'h3' | 'p' | 'li' | 'blockquote' | 'hr' | 'spacer';
@@ -14,6 +17,7 @@ interface ParsedBlock {
   html: string;
   ordered?: boolean;
   listIndex?: number;
+  textAlign?: TextAlignType;
 }
 
 interface InlineSpan {
@@ -60,8 +64,45 @@ const stripTags = (str: string): string => {
 };
 
 /**
+ * Extracts CSS or HTML text alignment from a tag string or attribute snippet.
+ * Supports:
+ * - style="text-align: center|right|justify|left"
+ * - align="center|right|justify|left"
+ * - Editor classes: ql-align-center, text-center, align-center, etc.
+ */
+export const extractTextAlign = (str?: string | null): TextAlignType | undefined => {
+  if (!str) return undefined;
+
+  // 1. Check style="...text-align:\s*(center|right|justify|left)..."
+  const styleMatch = str.match(/text-align\s*:\s*(center|right|justify|left)/i);
+  if (styleMatch) {
+    return styleMatch[1].toLowerCase() as TextAlignType;
+  }
+
+  // 2. Check align="center|right|justify|left" HTML attribute
+  const alignMatch = str.match(/\balign\s*=\s*["']?(center|right|justify|left)["']?/i);
+  if (alignMatch) {
+    return alignMatch[1].toLowerCase() as TextAlignType;
+  }
+
+  // 3. Check rich-text editor classes (Quill, TinyMCE, Bootstrap)
+  if (/ql-align-center|text-center|align-center/i.test(str)) {
+    return 'center';
+  }
+  if (/ql-align-right|text-right|align-right/i.test(str)) {
+    return 'right';
+  }
+  if (/ql-align-justify|text-justify|align-justify/i.test(str)) {
+    return 'justify';
+  }
+
+  return undefined;
+};
+
+/**
  * Parses arbitrary WYSIWYG / rich-text HTML (div, p, h1-h4, ul/ol/li, br, strong/b, em/i, u)
- * into structured blocks suitable for native React Native typography rendering.
+ * into structured blocks suitable for native React Native typography rendering,
+ * fully preserving text alignment (center, right, justify, left).
  */
 const parseHtmlToBlocks = (rawInput: string): ParsedBlock[] => {
   if (!rawInput || !rawInput.trim()) return [];
@@ -74,19 +115,26 @@ const parseHtmlToBlocks = (rawInput: string): ParsedBlock[] => {
 
   // If plain text with no HTML tags, split by newlines cleanly
   if (!/<[a-zA-Z][\s\S]*?>/.test(sanitized)) {
+    const rawAlign = extractTextAlign(sanitized);
     return sanitized.split(/\r?\n/).map((line) => {
       const trimmed = line.trim();
       if (!trimmed) return { type: 'spacer', html: '' };
-      return { type: 'p', html: trimmed };
+      return { type: 'p', html: trimmed, textAlign: rawAlign };
     });
   }
 
   const blocks: ParsedBlock[] = [];
   let currentBuffer = '';
   let currentBlockType: BlockType = 'p';
+  let currentBlockAlign: TextAlignType | undefined = undefined;
   let listType: 'ul' | 'ol' | null = null;
   let inListItem = false;
   let olCounter = 0;
+  const alignmentStack: TextAlignType[] = [];
+
+  const getActiveInheritedAlign = (): TextAlignType | undefined => {
+    return alignmentStack.length > 0 ? alignmentStack[alignmentStack.length - 1] : undefined;
+  };
 
   const flushBuffer = () => {
     const cleaned = currentBuffer.trim();
@@ -106,12 +154,23 @@ const parseHtmlToBlocks = (rawInput: string): ParsedBlock[] => {
       return;
     }
 
+    // Determine final alignment for this block:
+    // 1. Direct block alignment
+    // 2. Alignment found inside the block's internal markup
+    // 3. Inherited alignment from container/ancestors
+    const finalAlign =
+      currentBlockAlign ||
+      extractTextAlign(cleaned) ||
+      getActiveInheritedAlign();
+
     blocks.push({
       type: currentBlockType,
       html: cleaned,
       ordered: listType === 'ol',
       listIndex: currentBlockType === 'li' && listType === 'ol' ? olCounter : undefined,
+      textAlign: finalAlign,
     });
+
     currentBuffer = '';
   };
 
@@ -132,10 +191,24 @@ const parseHtmlToBlocks = (rawInput: string): ParsedBlock[] => {
       const isClosing = tagMatch[1] === '/';
       const tag = tagMatch[2].toLowerCase();
 
+      // <center> tag support
+      if (tag === 'center') {
+        flushBuffer();
+        if (!isClosing) {
+          alignmentStack.push('center');
+          currentBlockAlign = 'center';
+        } else {
+          if (alignmentStack.length > 0) alignmentStack.pop();
+          currentBlockAlign = getActiveInheritedAlign();
+        }
+        continue;
+      }
+
       if (tag === 'hr') {
         flushBuffer();
         blocks.push({ type: 'hr', html: '' });
         currentBlockType = 'p';
+        currentBlockAlign = getActiveInheritedAlign();
         continue;
       }
 
@@ -150,6 +223,7 @@ const parseHtmlToBlocks = (rawInput: string): ParsedBlock[] => {
           olCounter = 0;
         }
         currentBlockType = 'p';
+        currentBlockAlign = getActiveInheritedAlign();
         continue;
       }
 
@@ -159,32 +233,79 @@ const parseHtmlToBlocks = (rawInput: string): ParsedBlock[] => {
           if (listType === 'ol') olCounter += 1;
           inListItem = true;
           currentBlockType = 'li';
+          const tagAlign = extractTextAlign(part);
+          currentBlockAlign = tagAlign || getActiveInheritedAlign();
         } else {
           inListItem = false;
           currentBlockType = 'p';
+          currentBlockAlign = getActiveInheritedAlign();
         }
         continue;
       }
 
       if (tag === 'h1' || tag === 'h2' || tag === 'h3' || tag === 'h4') {
         flushBuffer();
-        currentBlockType = isClosing ? (inListItem ? 'li' : 'p') : tag === 'h4' ? 'h3' : (tag as BlockType);
+        if (!isClosing) {
+          currentBlockType = tag === 'h4' ? 'h3' : (tag as BlockType);
+          const tagAlign = extractTextAlign(part);
+          currentBlockAlign = tagAlign || getActiveInheritedAlign();
+        } else {
+          currentBlockType = inListItem ? 'li' : 'p';
+          currentBlockAlign = getActiveInheritedAlign();
+        }
         continue;
       }
 
       if (tag === 'blockquote') {
         flushBuffer();
-        currentBlockType = isClosing ? (inListItem ? 'li' : 'p') : 'blockquote';
+        if (!isClosing) {
+          currentBlockType = 'blockquote';
+          const tagAlign = extractTextAlign(part);
+          currentBlockAlign = tagAlign || getActiveInheritedAlign();
+        } else {
+          currentBlockType = inListItem ? 'li' : 'p';
+          currentBlockAlign = getActiveInheritedAlign();
+        }
         continue;
       }
 
-      if (tag === 'p' || tag === 'div') {
+      if (tag === 'p') {
         flushBuffer();
-        currentBlockType = inListItem ? 'li' : 'p';
+        if (!isClosing) {
+          currentBlockType = inListItem ? 'li' : 'p';
+          const tagAlign = extractTextAlign(part);
+          currentBlockAlign = tagAlign || getActiveInheritedAlign();
+        } else {
+          currentBlockAlign = getActiveInheritedAlign();
+        }
+        continue;
+      }
+
+      if (tag === 'div') {
+        flushBuffer();
+        if (!isClosing) {
+          const divAlign = extractTextAlign(part);
+          if (divAlign) {
+            alignmentStack.push(divAlign);
+            currentBlockAlign = divAlign;
+          }
+          currentBlockType = inListItem ? 'li' : 'p';
+        } else {
+          if (alignmentStack.length > 0) {
+            alignmentStack.pop();
+          }
+          currentBlockAlign = getActiveInheritedAlign();
+          currentBlockType = inListItem ? 'li' : 'p';
+        }
         continue;
       }
 
       // Preserve inline tags (<br>, <strong>, <b>, <em>, <i>, <u>, <span>, <a>)
+      // Check if an inline element specifies alignment
+      const inlineAlign = extractTextAlign(part);
+      if (inlineAlign && !currentBlockAlign) {
+        currentBlockAlign = inlineAlign;
+      }
       currentBuffer += part;
     } else {
       currentBuffer += part;
@@ -249,6 +370,7 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
   html,
   baseFontSize = 13.5,
   isDark = false,
+  defaultTextAlign,
 }) => {
   const blocks = useMemo(() => parseHtmlToBlocks(html), [html]);
 
@@ -291,6 +413,8 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
           );
         }
 
+        const alignStyle = block.textAlign || defaultTextAlign || 'left';
+
         if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3') {
           const bump = block.type === 'h1' ? 4 : block.type === 'h2' ? 2.5 : 1.5;
           return (
@@ -302,6 +426,7 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
                   fontSize: baseFontSize + bump,
                   lineHeight: (baseFontSize + bump) * 1.4,
                   color: headingColor,
+                  textAlign: alignStyle,
                 },
               ]}
             >
@@ -334,6 +459,7 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
                     fontSize: baseFontSize,
                     lineHeight,
                     color: textColor,
+                    textAlign: alignStyle,
                   },
                 ]}
               >
@@ -361,6 +487,8 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
                   lineHeight,
                   color: textColor,
                   fontStyle: 'italic',
+                  textAlign: alignStyle,
+                  width: '100%',
                 }}
               >
                 {renderInline(block.html, `blk_${index}`)}
@@ -381,6 +509,7 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
                 fontSize: stepHeading ? baseFontSize + 1 : baseFontSize,
                 lineHeight: stepHeading ? (baseFontSize + 1) * 1.45 : lineHeight,
                 color: stepHeading ? headingColor : textColor,
+                textAlign: alignStyle,
               },
             ]}
           >
@@ -407,21 +536,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginTop: 10,
     marginBottom: 4,
+    width: '100%',
   },
   stepHeadingText: {
     fontWeight: '700',
     marginTop: 10,
     marginBottom: 3,
+    width: '100%',
   },
   paragraphText: {
-    marginBottom: 5,
+    marginBottom: 6,
     fontWeight: '400',
+    width: '100%',
   },
   listRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     marginBottom: 4,
     paddingLeft: 2,
+    width: '100%',
   },
   listMarker: {
     marginRight: 8,
@@ -437,6 +570,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 4,
     marginVertical: 6,
+    width: '100%',
   },
   boldText: {
     fontWeight: '700',

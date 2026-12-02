@@ -14,7 +14,7 @@ import {
 import { useTheme } from '../theme/ThemeContext';
 import { Feather } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -648,10 +648,8 @@ const DakshinaCalculatorScreen = () => {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <DatePicker
-        modal
-        open={pickerVisible}
-        theme={isDark ? 'dark' : 'light'}
+      <CalendarDateModal
+        visible={pickerVisible}
         date={
           calendarMode === 'start' && startDate
             ? new Date(startDate)
@@ -659,7 +657,6 @@ const DakshinaCalculatorScreen = () => {
               ? new Date(endDate)
               : new Date()
         }
-        mode="date"
         onConfirm={handleDateConfirm}
         onCancel={() => setPickerVisible(false)}
         minimumDate={calendarMode === 'end' && startDate ? new Date(startDate) : undefined}

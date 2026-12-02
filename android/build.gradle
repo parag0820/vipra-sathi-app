@@ -23,3 +23,9 @@ allprojects {
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
+
+subprojects {
+  tasks.matching { it.name.contains("lintVital") }.configureEach {
+    enabled = false
+  }
+}

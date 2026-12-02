@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Feather as Icon } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
@@ -36,22 +37,24 @@ const HEADER_BG = '#FAF5EE';
 
 interface AshtaKootaRow {
   id: number;
-  name: string;
+  nameHi: string;
+  nameEn: string;
   max: number;
   obtained: number;
-  status: 'पूर्ण' | 'आंशिक' | 'शून्य';
+  statusHi: 'पूर्ण' | 'आंशिक' | 'शून्य';
+  statusEn: 'Full' | 'Partial' | 'Zero';
   statusColor: string;
 }
 
 const KOOTA_DATA: AshtaKootaRow[] = [
-  { id: 1, name: 'वर्ण', max: 1, obtained: 1, status: 'पूर्ण', statusColor: ACCENT_GREEN },
-  { id: 2, name: 'वश्य', max: 2, obtained: 1, status: 'आंशिक', statusColor: ACCENT_AMBER },
-  { id: 3, name: 'तारा', max: 3, obtained: 3, status: 'पूर्ण', statusColor: ACCENT_GREEN },
-  { id: 4, name: 'योनि', max: 4, obtained: 3, status: 'आंशिक', statusColor: ACCENT_AMBER },
-  { id: 5, name: 'ग्रह मैत्री', max: 5, obtained: 4, status: 'आंशिक', statusColor: ACCENT_AMBER },
-  { id: 6, name: 'गण', max: 6, obtained: 1, status: 'आंशिक', statusColor: ACCENT_AMBER },
-  { id: 7, name: 'भकूट', max: 7, obtained: 7, status: 'पूर्ण', statusColor: ACCENT_GREEN },
-  { id: 8, name: 'नाड़ी', max: 8, obtained: 8, status: 'पूर्ण', statusColor: ACCENT_GREEN },
+  { id: 1, nameHi: 'वर्ण', nameEn: 'Varna', max: 1, obtained: 1, statusHi: 'पूर्ण', statusEn: 'Full', statusColor: ACCENT_GREEN },
+  { id: 2, nameHi: 'वश्य', nameEn: 'Vashya', max: 2, obtained: 1, statusHi: 'आंशिक', statusEn: 'Partial', statusColor: ACCENT_AMBER },
+  { id: 3, nameHi: 'तारा', nameEn: 'Tara', max: 3, obtained: 3, statusHi: 'पूर्ण', statusEn: 'Full', statusColor: ACCENT_GREEN },
+  { id: 4, nameHi: 'योनि', nameEn: 'Yoni', max: 4, obtained: 3, statusHi: 'आंशिक', statusEn: 'Partial', statusColor: ACCENT_AMBER },
+  { id: 5, nameHi: 'ग्रह मैत्री', nameEn: 'Graha Maitri', max: 5, obtained: 4, statusHi: 'आंशिक', statusEn: 'Partial', statusColor: ACCENT_AMBER },
+  { id: 6, nameHi: 'गण', nameEn: 'Gana', max: 6, obtained: 1, statusHi: 'आंशिक', statusEn: 'Partial', statusColor: ACCENT_AMBER },
+  { id: 7, nameHi: 'भकूट', nameEn: 'Bhakoot', max: 7, obtained: 7, statusHi: 'पूर्ण', statusEn: 'Full', statusColor: ACCENT_GREEN },
+  { id: 8, nameHi: 'नाड़ी', nameEn: 'Nadi', max: 8, obtained: 8, statusHi: 'पूर्ण', statusEn: 'Full', statusColor: ACCENT_GREEN },
 ];
 
 const VADHU_PLANETS = [
@@ -85,6 +88,8 @@ const KundaliMatchingResultScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<KundaliMatchingResultRouteProp>();
   const { isDark } = useTheme();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
 
   // Active Tab: 'guna' | 'chart' | 'analysis'
   const [activeTab, setActiveTab] = useState<'guna' | 'chart' | 'analysis'>('guna');
@@ -100,17 +105,17 @@ const KundaliMatchingResultScreen: React.FC = () => {
 
   // Extracted or fallback details
   const brideDetails = {
-    name: route.params?.brideDetails?.name || 'अनन्या शर्मा',
-    dob: route.params?.brideDetails?.dob || '12 मई 1998',
+    name: route.params?.brideDetails?.name || (isHi ? 'अनन्या शर्मा' : 'Ananya Sharma'),
+    dob: route.params?.brideDetails?.dob || (isHi ? '12 मई 1998' : '12 May 1998'),
     tob: route.params?.brideDetails?.tob || '08:30 AM',
-    place: route.params?.brideDetails?.place || 'वाराणसी, उत्तर प्रदेश, भारत',
+    place: route.params?.brideDetails?.place || (isHi ? 'वाराणसी, उत्तर प्रदेश, भारत' : 'Varanasi, Uttar Pradesh, India'),
   };
 
   const groomDetails = {
-    name: route.params?.groomDetails?.name || 'आदित्य मिश्रा',
-    dob: route.params?.groomDetails?.dob || '18 जनवरी 1996',
+    name: route.params?.groomDetails?.name || (isHi ? 'आदित्य मिश्रा' : 'Aditya Mishra'),
+    dob: route.params?.groomDetails?.dob || (isHi ? '18 जनवरी 1996' : '18 Jan 1996'),
     tob: route.params?.groomDetails?.tob || '06:45 AM',
-    place: route.params?.groomDetails?.place || 'प्रयागराज, उत्तर प्रदेश, भारत',
+    place: route.params?.groomDetails?.place || (isHi ? 'प्रयागराज, उत्तर प्रदेश, भारत' : 'Prayagraj, Uttar Pradesh, India'),
   };
 
   const toggleAccordion = (key: string) => {
@@ -120,21 +125,37 @@ const KundaliMatchingResultScreen: React.FC = () => {
   // Share summary as text via WhatsApp / native share
   const handleShare = async () => {
     try {
-      const message = `🕉️ *विप्र साथी - कुंडली मिलान परिणाम* 🕉️\n\n` +
-        `👰 *वधू:* ${brideDetails.name}\n` +
-        `📅 जन्म: ${brideDetails.dob} • ${brideDetails.tob}\n` +
-        `📍 स्थान: ${brideDetails.place}\n\n` +
-        `🤵 *वर:* ${groomDetails.name}\n` +
-        `📅 जन्म: ${groomDetails.dob} • ${groomDetails.tob}\n` +
-        `📍 स्थान: ${groomDetails.place}\n\n` +
-        `--------------------------------\n` +
-        `📊 *कुल गुण:* 28 / 36 (उत्तम मिलान)\n` +
-        `💫 *मांगलिक विचार:* परिहार उपरांत अनुकूल\n` +
-        `🌿 *नाड़ी मिलान:* 8 / 8 (पूर्ण - उत्तम संतति व स्वास्थ्य)\n` +
-        `💖 *भकूट मिलान:* 7 / 7 (पूर्ण - दांपत्य सुख व सामंजस्य)\n` +
-        `--------------------------------\n` +
-        `✅ *निष्कर्ष:* विवाह हेतु संबंध अत्यंत शुभ एवं प्रशस्त है।\n\n` +
-        `_विप्र साथी ऐप द्वारा प्रमाणित_`;
+      const message = isHi
+        ? `🕉️ *विप्र साथी - कुंडली मिलान परिणाम* 🕉️\n\n` +
+          `👰 *वधू:* ${brideDetails.name}\n` +
+          `📅 जन्म: ${brideDetails.dob} • ${brideDetails.tob}\n` +
+          `📍 स्थान: ${brideDetails.place}\n\n` +
+          `🤵 *वर:* ${groomDetails.name}\n` +
+          `📅 जन्म: ${groomDetails.dob} • ${groomDetails.tob}\n` +
+          `📍 स्थान: ${groomDetails.place}\n\n` +
+          `--------------------------------\n` +
+          `📊 *कुल गुण:* 28 / 36 (उत्तम मिलान)\n` +
+          `💫 *मांगलिक विचार:* परिहार उपरांत अनुकूल\n` +
+          `🌿 *नाड़ी मिलान:* 8 / 8 (पूर्ण - उत्तम संतति व स्वास्थ्य)\n` +
+          `💖 *भकूट मिलान:* 7 / 7 (पूर्ण - दांपत्य सुख व सामंजस्य)\n` +
+          `--------------------------------\n` +
+          `✅ *निष्कर्ष:* विवाह हेतु संबंध अत्यंत शुभ एवं प्रशस्त है।\n\n` +
+          `_विप्र साथी ऐप द्वारा प्रमाणित_`
+        : `🕉️ *VipraSathi - Kundali Matching Result* 🕉️\n\n` +
+          `👰 *Bride:* ${brideDetails.name}\n` +
+          `📅 DOB: ${brideDetails.dob} • ${brideDetails.tob}\n` +
+          `📍 Place: ${brideDetails.place}\n\n` +
+          `🤵 *Groom:* ${groomDetails.name}\n` +
+          `📅 DOB: ${groomDetails.dob} • ${groomDetails.tob}\n` +
+          `📍 Place: ${groomDetails.place}\n\n` +
+          `--------------------------------\n` +
+          `📊 *Total Score:* 28 / 36 (Excellent Match)\n` +
+          `💫 *Manglik Analysis:* Compatible after Parihar\n` +
+          `🌿 *Nadi Match:* 8 / 8 (Full - Good progeny & health)\n` +
+          `💖 *Bhakoot Match:* 7 / 7 (Full - Marital harmony)\n` +
+          `--------------------------------\n` +
+          `✅ *Conclusion:* This match is highly auspicious for marriage.\n\n` +
+          `_Verified by VipraSathi App_`;
 
       await Share.share({ message });
     } catch (error) {
@@ -216,10 +237,10 @@ const KundaliMatchingResultScreen: React.FC = () => {
         (row) => `
                 <tr>
                   <td>${row.id}</td>
-                  <td class="left">${row.name}</td>
+                  <td class="left">${isHi ? row.nameHi : row.nameEn}</td>
                   <td>${row.max}</td>
                   <td>${row.obtained}</td>
-                  <td style="color: ${row.statusColor}; font-weight: bold;">${row.status}</td>
+                  <td style="color: ${row.statusColor}; font-weight: bold;">${isHi ? row.statusHi : row.statusEn}</td>
                 </tr>`
       ).join('')}
               <tr class="total-row">
@@ -270,11 +291,15 @@ const KundaliMatchingResultScreen: React.FC = () => {
             activeOpacity={0.7}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Icon name="chevron-left" size={26} color={PRIMARY_MAROON} />
+            <Icon name="chevron-left" size={24} color={PRIMARY_MAROON} />
           </TouchableOpacity>
           <View style={styles.headerTextGroup}>
-            <Text style={styles.headerTitle}>मिलान परिणाम</Text>
-            <Text style={styles.headerSubtitle}>डेमो परिणाम • वास्तविक ज्योतिष गणना नहीं</Text>
+            <Text style={styles.headerTitle}>
+              {isHi ? 'मिलान परिणाम' : 'Matching Result'}
+            </Text>
+            <Text style={styles.headerSubtitle}>
+              {isHi ? 'डेमो परिणाम • वास्तविक ज्योतिष गणना नहीं' : 'Demo Result • Illustrative calculation'}
+            </Text>
           </View>
         </View>
 
@@ -284,7 +309,9 @@ const KundaliMatchingResultScreen: React.FC = () => {
           activeOpacity={0.7}
         >
           <Icon name="edit-2" size={13} color={PRIMARY_MAROON} style={styles.editIcon} />
-          <Text style={styles.changeDetailsText}>विवरण बदलें</Text>
+          <Text style={styles.changeDetailsText}>
+            {isHi ? 'विवरण बदलें' : 'Edit Details'}
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -299,7 +326,9 @@ const KundaliMatchingResultScreen: React.FC = () => {
             <View style={styles.stepCircleInactive}>
               <Text style={styles.stepNumberInactive}>1</Text>
             </View>
-            <Text style={styles.stepLabelInactive}>जन्म विवरण</Text>
+            <Text style={styles.stepLabelInactive}>
+              {isHi ? 'जन्म विवरण' : 'Birth Details'}
+            </Text>
           </View>
 
           <View style={styles.stepDividerLine} />
@@ -308,7 +337,9 @@ const KundaliMatchingResultScreen: React.FC = () => {
             <View style={styles.stepCircleActive}>
               <Text style={styles.stepNumberActive}>2</Text>
             </View>
-            <Text style={styles.stepLabelActive}>मिलान परिणाम</Text>
+            <Text style={styles.stepLabelActive}>
+              {isHi ? 'मिलान परिणाम' : 'Match Result'}
+            </Text>
           </View>
         </View>
 
@@ -319,7 +350,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
             <View style={styles.profileHeaderRow}>
               <Image source={require('../assets/images/bride_avatar.jpg')} style={styles.avatarImg} />
               <View style={styles.profileNameWrap}>
-                <Text style={styles.profileLabel}>वधू</Text>
+                <Text style={styles.profileLabel}>{isHi ? 'वधू' : 'Bride'}</Text>
                 <Text style={[styles.profileName, { color: isDark ? '#F8E6CE' : DARK_TEXT }]} numberOfLines={1}>
                   {brideDetails.name}
                 </Text>
@@ -341,7 +372,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
             <View style={styles.profileHeaderRow}>
               <Image source={require('../assets/images/groom_avatar.jpg')} style={styles.avatarImg} />
               <View style={styles.profileNameWrap}>
-                <Text style={styles.profileLabel}>वर</Text>
+                <Text style={styles.profileLabel}>{isHi ? 'वर' : 'Groom'}</Text>
                 <Text style={[styles.profileName, { color: isDark ? '#F8E6CE' : DARK_TEXT }]} numberOfLines={1}>
                   {groomDetails.name}
                 </Text>
@@ -360,9 +391,9 @@ const KundaliMatchingResultScreen: React.FC = () => {
         <View style={[styles.tabBar, { borderBottomColor: isDark ? '#2D2D2D' : BORDER_COLOR }]}>
           <View style={styles.tabContainer}>
             {[
-              { id: 'guna' as const, label: 'गुण मिलान' },
-              { id: 'chart' as const, label: 'ग्रह एवं कुंडली' },
-              { id: 'analysis' as const, label: 'विस्तृत विश्लेषण' },
+              { id: 'guna' as const, label: isHi ? 'गुण मिलान' : 'Guna Milan' },
+              { id: 'chart' as const, label: isHi ? 'ग्रह एवं कुंडली' : 'Charts & Planets' },
+              { id: 'analysis' as const, label: isHi ? 'विस्तृत विश्लेषण' : 'Detailed Analysis' },
             ].map((tab) => {
               const isActive = activeTab === tab.id;
               return (
@@ -407,12 +438,18 @@ const KundaliMatchingResultScreen: React.FC = () => {
               {/* Card Header */}
               <View style={styles.speedChartHeader}>
                 <View>
-                  <Text style={[styles.scoreTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>कुल गुण (अष्टकूट योग)</Text>
-                  <Text style={styles.scoreSubtitle}>36 में से प्राप्त गुण स्कोर</Text>
+                  <Text style={[styles.scoreTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
+                    {isHi ? 'कुल गुण (अष्टकूट योग)' : 'Total Guna (AshtaKoota)'}
+                  </Text>
+                  <Text style={styles.scoreSubtitle}>
+                    {isHi ? '36 में से प्राप्त गुण स्कोर' : 'Guna score obtained out of 36'}
+                  </Text>
                 </View>
                 <View style={styles.matchBadge}>
                   <Icon name="heart" size={12} color="#16A34A" style={{ marginRight: 4 }} />
-                  <Text style={styles.matchBadgeText}>उत्तम मिलान</Text>
+                  <Text style={styles.matchBadgeText}>
+                    {isHi ? 'उत्तम मिलान' : 'Excellent Match'}
+                  </Text>
                 </View>
               </View>
 
@@ -471,51 +508,65 @@ const KundaliMatchingResultScreen: React.FC = () => {
                     <Text style={styles.gaugeScoreNumber}>28</Text>
                     <Text style={[styles.gaugeScoreMax, { color: isDark ? '#A1A1AA' : '#4B5563' }]}> / 36</Text>
                   </View>
-                  <Text style={styles.gaugeScorePercent}>77.8% अनुकूल</Text>
+                  <Text style={styles.gaugeScorePercent}>
+                    {isHi ? '77.8% अनुकूल' : '77.8% Compatible'}
+                  </Text>
                 </View>
               </View>
 
               {/* Gauge Range Scale Indicators */}
               <View style={styles.gaugeScaleRow}>
-                <Text style={styles.scaleText}>0 (अशुभ)</Text>
-                <Text style={styles.scaleText}>18 (स्वीकार्य)</Text>
-                <Text style={styles.scaleText}>36 (सर्वोत्तम)</Text>
+                <Text style={styles.scaleText}>{isHi ? '0 (अशुभ)' : '0 (Low)'}</Text>
+                <Text style={styles.scaleText}>{isHi ? '18 (स्वीकार्य)' : '18 (Acceptable)'}</Text>
+                <Text style={styles.scaleText}>{isHi ? '36 (सर्वोत्तम)' : '36 (Best)'}</Text>
               </View>
 
               {/* Color Legend Row */}
               <View style={styles.legendRow}>
                 <View style={styles.legendItem}>
                   <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-                  <Text style={styles.legendText}>&lt; 18 अशुभ</Text>
+                  <Text style={styles.legendText}>{isHi ? '< 18 अशुभ' : '< 18 Weak'}</Text>
                 </View>
                 <View style={styles.legendItem}>
                   <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-                  <Text style={styles.legendText}>18-27 मध्यम</Text>
+                  <Text style={styles.legendText}>{isHi ? '18-27 मध्यम' : '18-27 Moderate'}</Text>
                 </View>
                 <View style={styles.legendItem}>
                   <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-                  <Text style={styles.legendText}>28-36 उत्तम</Text>
+                  <Text style={styles.legendText}>{isHi ? '28-36 उत्तम' : '28-36 Excellent'}</Text>
                 </View>
               </View>
 
               {/* Disclaimer */}
               <View style={styles.scoreDisclaimerWrap}>
                 <Text style={styles.scoreDisclaimerText}>
-                  यह केवल पारंपरिक अष्टकूट मिलान पर आधारित गणना है। यह किसी भी प्रकार का वैवाहिक निर्णय या सफलता का दावा नहीं है।
+                  {isHi
+                    ? 'यह केवल पारंपरिक अष्टकूट मिलान पर आधारित गणना है। यह किसी भी प्रकार का वैवाहिक निर्णय या सफलता का दावा नहीं है।'
+                    : 'Based on traditional AshtaKoota matching only. This is an indicative calculation and not a guarantee of marital outcomes.'}
                 </Text>
               </View>
             </View>
 
-            {/* AshtaKoota Table (अष्टकूट विवरण) */}
-            <Text style={[styles.sectionHeading, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>अष्टकूट विवरण</Text>
+            {/* AshtaKoota Table */}
+            <Text style={[styles.sectionHeading, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
+              {isHi ? 'अष्टकूट विवरण' : 'AshtaKoota Details'}
+            </Text>
             <View style={[styles.tableCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
               {/* Table Header */}
               <View style={[styles.tableHeaderRow, { backgroundColor: isDark ? '#2B1A1A' : HEADER_BG }]}>
                 <Text style={[styles.tableHeadCell, { width: 28 }]}>#</Text>
-                <Text style={[styles.tableHeadCell, { flex: 1, textAlign: 'left', paddingLeft: 8 }]}>कूट</Text>
-                <Text style={[styles.tableHeadCell, { width: 52 }]}>अधिकतम</Text>
-                <Text style={[styles.tableHeadCell, { width: 52 }]}>प्राप्त</Text>
-                <Text style={[styles.tableHeadCell, { width: 58 }]}>स्थिति</Text>
+                <Text style={[styles.tableHeadCell, { flex: 1, textAlign: 'left', paddingLeft: 8 }]}>
+                  {isHi ? 'कूट' : 'Koota'}
+                </Text>
+                <Text style={[styles.tableHeadCell, { width: 52 }]}>
+                  {isHi ? 'अधिकतम' : 'Max'}
+                </Text>
+                <Text style={[styles.tableHeadCell, { width: 52 }]}>
+                  {isHi ? 'प्राप्त' : 'Score'}
+                </Text>
+                <Text style={[styles.tableHeadCell, { width: 58 }]}>
+                  {isHi ? 'स्थिति' : 'Status'}
+                </Text>
               </View>
 
               {/* Table Body Rows */}
@@ -523,14 +574,16 @@ const KundaliMatchingResultScreen: React.FC = () => {
                 <View key={row.id} style={styles.tableDataRow}>
                   <Text style={[styles.tableCell, { width: 28, color: MUTED_TEXT }]}>{row.id}</Text>
                   <Text style={[styles.tableCell, { flex: 1, textAlign: 'left', paddingLeft: 8, fontWeight: '600', color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                    {row.name}
+                    {isHi ? row.nameHi : row.nameEn}
                   </Text>
                   <Text style={[styles.tableCell, { width: 52, color: MUTED_TEXT }]}>{row.max}</Text>
                   <Text style={[styles.tableCell, { width: 52, fontWeight: '700', color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
                     {row.obtained}
                   </Text>
                   <View style={[styles.statusPillWrap, { width: 58 }]}>
-                    <Text style={[styles.statusText, { color: row.statusColor }]}>{row.status}</Text>
+                    <Text style={[styles.statusText, { color: row.statusColor }]}>
+                      {isHi ? row.statusHi : row.statusEn}
+                    </Text>
                   </View>
                 </View>
               ))}
@@ -539,7 +592,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
               <View style={[styles.tableFooterRow, { backgroundColor: isDark ? '#2B1A1A' : HEADER_BG }]}>
                 <Text style={[styles.tableHeadCell, { width: 28 }]} />
                 <Text style={[styles.tableHeadCell, { flex: 1, textAlign: 'left', paddingLeft: 8, fontWeight: '700', color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                  कुल
+                  {isHi ? 'कुल' : 'Total'}
                 </Text>
                 <Text style={[styles.tableHeadCell, { width: 52, fontWeight: '700', color: isDark ? '#F8E6CE' : DARK_TEXT }]}>36</Text>
                 <Text style={[styles.tableHeadCell, { width: 52, fontWeight: '800', color: PRIMARY_MAROON }]}>28</Text>
@@ -547,8 +600,10 @@ const KundaliMatchingResultScreen: React.FC = () => {
               </View>
             </View>
 
-            {/* Other Matching Details Accordions (अन्य मिलान विवरण) */}
-            <Text style={[styles.sectionHeading, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>अन्य मिलान विवरण</Text>
+            {/* Other Matching Details Accordions */}
+            <Text style={[styles.sectionHeading, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
+              {isHi ? 'अन्य मिलान विवरण' : 'Other Matching Details'}
+            </Text>
 
             {/* Accordion 1: मंगल दोष एवं परिहार */}
             <View style={[styles.accordionCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
@@ -559,9 +614,11 @@ const KundaliMatchingResultScreen: React.FC = () => {
               >
                 <View style={styles.accordionTitleCol}>
                   <Text style={[styles.accordionTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                    मंगल दोष एवं परिहार
+                    {isHi ? 'मंगल दोष एवं परिहार' : 'Manglik Dosha & Parihar'}
                   </Text>
-                  <Text style={styles.accordionSubtitle}>वर-वधू की स्थिति और परिहार का विवरण</Text>
+                  <Text style={styles.accordionSubtitle}>
+                    {isHi ? 'वर-वधू की स्थिति और परिहार का विवरण' : 'Bride & Groom status and cancellation details'}
+                  </Text>
                 </View>
                 <Icon
                   name={expandedSection === 'manglik' ? 'chevron-up' : 'chevron-down'}
@@ -574,18 +631,26 @@ const KundaliMatchingResultScreen: React.FC = () => {
                 <View style={styles.accordionBody}>
                   <View style={styles.detailRow}>
                     <Text style={styles.detailBullet}>•</Text>
-                    <Text style={styles.detailLabel}>वर की स्थिति:</Text>
-                    <Text style={[styles.detailValue, { color: ACCENT_GREEN }]}>निर्दोष (मंगल दोष अनुपस्थित)</Text>
+                    <Text style={styles.detailLabel}>{isHi ? 'वर की स्थिति:' : 'Groom Status:'}</Text>
+                    <Text style={[styles.detailValue, { color: ACCENT_GREEN }]}>
+                      {isHi ? 'निर्दोष (मंगल दोष अनुपस्थित)' : 'Non-Manglik (No Dosha)'}
+                    </Text>
                   </View>
                   <View style={styles.detailRow}>
                     <Text style={styles.detailBullet}>•</Text>
-                    <Text style={styles.detailLabel}>वधू की स्थिति:</Text>
-                    <Text style={[styles.detailValue, { color: ACCENT_AMBER }]}>आंशिक मंगल दोष (प्रथम भाव में स्थिति)</Text>
+                    <Text style={styles.detailLabel}>{isHi ? 'वधू की स्थिति:' : 'Bride Status:'}</Text>
+                    <Text style={[styles.detailValue, { color: ACCENT_AMBER }]}>
+                      {isHi ? 'आंशिक मंगल दोष (प्रथम भाव में स्थिति)' : 'Mild Manglik (1st House placement)'}
+                    </Text>
                   </View>
                   <View style={styles.detailBox}>
-                    <Text style={styles.detailBoxTitle}>परिहार विश्लेषण व निष्कर्ष:</Text>
+                    <Text style={styles.detailBoxTitle}>
+                      {isHi ? 'परिहार विश्लेषण व निष्कर्ष:' : 'Cancellation Analysis & Conclusion:'}
+                    </Text>
                     <Text style={styles.detailBoxText}>
-                      वर की कुंडली में शनि एवं गुरु का अनुकूल प्रभाव होने तथा गुण मिलान 28 होने से मंगल दोष का शमन हो जाता है। विवाह पूर्व साधारण मंगल शांति अथवा कुंभ विवाह का विधान पूर्णतः शुभकारी रहेगा।
+                      {isHi
+                        ? 'वर की कुंडली में शनि एवं गुरु का अनुकूल प्रभाव होने तथा गुण मिलान 28 होने से मंगल दोष का शमन हो जाता है। विवाह पूर्व साधारण मंगल शांति अथवा कुंभ विवाह का विधान पूर्णतः शुभकारी रहेगा।'
+                        : 'Due to favorable Saturn and Jupiter aspects in the groom’s chart and a high Guna score of 28, the Manglik effect is neutralized. Simple pre-marriage Mangal Shanti is auspicious.'}
                     </Text>
                   </View>
                 </View>
@@ -601,9 +666,11 @@ const KundaliMatchingResultScreen: React.FC = () => {
               >
                 <View style={styles.accordionTitleCol}>
                   <Text style={[styles.accordionTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                    राशि, नक्षत्र एवं चरण
+                    {isHi ? 'राशि, नक्षत्र एवं चरण' : 'Rashi, Nakshatra & Charan'}
                   </Text>
-                  <Text style={styles.accordionSubtitle}>दोनों की जन्म राशि, नक्षत्र और चरण</Text>
+                  <Text style={styles.accordionSubtitle}>
+                    {isHi ? 'दोनों की जन्म राशि, नक्षत्र और चरण' : 'Birth Moon sign, Nakshatra and Pada'}
+                  </Text>
                 </View>
                 <Icon
                   name={expandedSection === 'rashi' ? 'chevron-up' : 'chevron-down'}
@@ -616,19 +683,35 @@ const KundaliMatchingResultScreen: React.FC = () => {
                 <View style={styles.accordionBody}>
                   <View style={styles.compareGrid}>
                     <View style={styles.compareCol}>
-                      <Text style={styles.compareHead}>वधू (Bride)</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>राशि:</Text> कन्या (बुध)</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>नक्षत्र:</Text> हस्त</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>चरण:</Text> तृतीय (3)</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>वर्ण / गण:</Text> वैश्य / देव</Text>
+                      <Text style={styles.compareHead}>{isHi ? 'वधू (Bride)' : 'Bride'}</Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'राशि:' : 'Rashi:'}</Text> {isHi ? 'कन्या (बुध)' : 'Virgo (Mercury)'}
+                      </Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'नक्षत्र:' : 'Nakshatra:'}</Text> {isHi ? 'हस्त' : 'Hasta'}
+                      </Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'चरण:' : 'Charan:'}</Text> {isHi ? 'तृतीय (3)' : '3rd Pada'}
+                      </Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'वर्ण / गण:' : 'Varna / Gana:'}</Text> {isHi ? 'वैश्य / देव' : 'Vaishya / Deva'}
+                      </Text>
                     </View>
                     <View style={styles.compareDivider} />
                     <View style={styles.compareCol}>
-                      <Text style={styles.compareHead}>वर (Groom)</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>राशि:</Text> मकर (शनि)</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>नक्षत्र:</Text> उत्तराषाढ़ा</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>चरण:</Text> द्वितीय (2)</Text>
-                      <Text style={styles.compareItem}><Text style={styles.boldLabel}>वर्ण / गण:</Text> वैश्य / मनुष्य</Text>
+                      <Text style={styles.compareHead}>{isHi ? 'वर (Groom)' : 'Groom'}</Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'राशि:' : 'Rashi:'}</Text> {isHi ? 'मकर (शनि)' : 'Capricorn (Saturn)'}
+                      </Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'नक्षत्र:' : 'Nakshatra:'}</Text> {isHi ? 'उत्तराषाढ़ा' : 'Uttara Ashadha'}
+                      </Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'चरण:' : 'Charan:'}</Text> {isHi ? 'द्वितीय (2)' : '2nd Pada'}
+                      </Text>
+                      <Text style={styles.compareItem}>
+                        <Text style={styles.boldLabel}>{isHi ? 'वर्ण / गण:' : 'Varna / Gana:'}</Text> {isHi ? 'वैश्य / मनुष्य' : 'Vaishya / Manushya'}
+                      </Text>
                     </View>
                   </View>
                 </View>
@@ -644,9 +727,11 @@ const KundaliMatchingResultScreen: React.FC = () => {
               >
                 <View style={styles.accordionTitleCol}>
                   <Text style={[styles.accordionTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                    लग्न, ग्रह स्थिति एवं दशा
+                    {isHi ? 'लग्न, ग्रह स्थिति एवं दशा' : 'Lagna, Planets & Dasha'}
                   </Text>
-                  <Text style={styles.accordionSubtitle}>कुंडली, ग्रह और दशा का तुलनात्मक विवरण</Text>
+                  <Text style={styles.accordionSubtitle}>
+                    {isHi ? 'कुंडली, ग्रह और दशा का तुलनात्मक विवरण' : 'Comparative Ascendant, Planetary & Dasha overview'}
+                  </Text>
                 </View>
                 <Icon
                   name={expandedSection === 'lagna' ? 'chevron-up' : 'chevron-down'}
@@ -658,9 +743,19 @@ const KundaliMatchingResultScreen: React.FC = () => {
               {expandedSection === 'lagna' && (
                 <View style={styles.accordionBody}>
                   <Text style={styles.detailBoxText}>
-                    • <Text style={styles.boldLabel}>वधू लग्न:</Text> वृश्चिक लग्न (स्वामी: मंगल), वर्तमान में चंद्र महादशा प्रभावी।{'\n'}
-                    • <Text style={styles.boldLabel}>वर लग्न:</Text> धनु लग्न (स्वामी: गुरु), वर्तमान में गुरु महादशा प्रभावी।{'\n'}
-                    • <Text style={styles.boldLabel}>दशा सामंजस्य:</Text> दोनों की वर्तमान दशाएं परस्पर मित्र भाव रखती हैं और गृहस्थ सुख व प्रगति हेतु अनुकूल मानी गई हैं।
+                    {isHi ? (
+                      <>
+                        • <Text style={styles.boldLabel}>वधू लग्न:</Text> वृश्चिक लग्न (स्वामी: मंगल), वर्तमान में चंद्र महादशा प्रभावी।{'\n'}
+                        • <Text style={styles.boldLabel}>वर लग्न:</Text> धनु लग्न (स्वामी: गुरु), वर्तमान में गुरु महादशा प्रभावी।{'\n'}
+                        • <Text style={styles.boldLabel}>दशा सामंजस्य:</Text> दोनों की वर्तमान दशाएं परस्पर मित्र भाव रखती हैं और गृहस्थ सुख व प्रगति हेतु अनुकूल मानी गई हैं।
+                      </>
+                    ) : (
+                      <>
+                        • <Text style={styles.boldLabel}>Bride Lagna:</Text> Scorpio (Lord: Mars), currently under Moon Mahadasha.{'\n'}
+                        • <Text style={styles.boldLabel}>Groom Lagna:</Text> Sagittarius (Lord: Jupiter), currently under Jupiter Mahadasha.{'\n'}
+                        • <Text style={styles.boldLabel}>Dasha Harmony:</Text> Both active Dashas share friendly planetary alignment, supporting family harmony and growth.
+                      </>
+                    )}
                   </Text>
                 </View>
               )}
@@ -675,9 +770,11 @@ const KundaliMatchingResultScreen: React.FC = () => {
               >
                 <View style={styles.accordionTitleCol}>
                   <Text style={[styles.accordionTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                    विश्लेषण एवं विशेष टिप्पणियाँ
+                    {isHi ? 'विश्लेषण एवं विशेष टिप्पणियाँ' : 'Analysis & Key Remarks'}
                   </Text>
-                  <Text style={styles.accordionSubtitle}>अनुकूलताएँ, विचारणीय बिंदु और अपवाद</Text>
+                  <Text style={styles.accordionSubtitle}>
+                    {isHi ? 'अनुकूलताएँ, विचारणीय बिंदु और अपवाद' : 'Compatibilities, considerations & exceptions'}
+                  </Text>
                 </View>
                 <Icon
                   name={expandedSection === 'tips' ? 'chevron-up' : 'chevron-down'}
@@ -688,21 +785,39 @@ const KundaliMatchingResultScreen: React.FC = () => {
 
               {expandedSection === 'tips' && (
                 <View style={styles.accordionBody}>
-                  <Text style={styles.bulletItem}>
-                    1. <Text style={styles.boldLabel}>नाड़ी मिलान (8/8):</Text> नाड़ी दोष नहीं है, यह स्वास्थ्य, दीर्घायु और उत्तम संतति का द्योतक है।
-                  </Text>
-                  <Text style={styles.bulletItem}>
-                    2. <Text style={styles.boldLabel}>भकूट मिलान (7/7):</Text> भकूट दोष अनुपस्थित होने से दांपत्य प्रेम और आर्थिक समृद्धि बनी रहेगी।
-                  </Text>
-                  <Text style={styles.bulletItem}>
-                    3. <Text style={styles.boldLabel}>कुल निष्कर्ष:</Text> 36 में से 28 गुण प्राप्त होना 'उत्तम मिलान' की श्रेणी में आता है (18 से अधिक गुण शुभ माने जाते हैं)।
-                  </Text>
+                  {isHi ? (
+                    <>
+                      <Text style={styles.bulletItem}>
+                        1. <Text style={styles.boldLabel}>नाड़ी मिलान (8/8):</Text> नाड़ी दोष नहीं है, यह स्वास्थ्य, दीर्घायु और उत्तम संतति का द्योतक है।
+                      </Text>
+                      <Text style={styles.bulletItem}>
+                        2. <Text style={styles.boldLabel}>भकूट मिलान (7/7):</Text> भकूट दोष अनुपस्थित होने से दांपत्य प्रेम और आर्थिक समृद्धि बनी रहेगी।
+                      </Text>
+                      <Text style={styles.bulletItem}>
+                        3. <Text style={styles.boldLabel}>कुल निष्कर्ष:</Text> 36 में से 28 गुण प्राप्त होना 'उत्तम मिलान' की श्रेणी में आता है (18 से अधिक गुण शुभ माने जाते हैं)।
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.bulletItem}>
+                        1. <Text style={styles.boldLabel}>Nadi Match (8/8):</Text> No Nadi Dosha; indicates good health, longevity, and progeny well-being.
+                      </Text>
+                      <Text style={styles.bulletItem}>
+                        2. <Text style={styles.boldLabel}>Bhakoot Match (7/7):</Text> Absence of Bhakoot Dosha supports marital love and prosperity.
+                      </Text>
+                      <Text style={styles.bulletItem}>
+                        3. <Text style={styles.boldLabel}>Overall Verdict:</Text> Scoring 28 out of 36 falls under 'Excellent Match' (&gt; 18 is considered auspicious).
+                      </Text>
+                    </>
+                  )}
                 </View>
               )}
             </View>
 
             {/* Disclaimer Footer Note */}
-            <Text style={styles.disclaimerNote}>पूर्ण विवरण निर्यात रिपोर्ट में शामिल रहेगा।</Text>
+            <Text style={styles.disclaimerNote}>
+              {isHi ? 'पूर्ण विवरण निर्यात रिपोर्ट में शामिल रहेगा।' : 'Complete details are included in the exported PDF report.'}
+            </Text>
           </View>
         )}
 
@@ -716,7 +831,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
                 onPress={() => setChartPerson('groom')}
               >
                 <Text style={[styles.chartPersonText, chartPerson === 'groom' && styles.chartPersonTextActive]}>
-                  वर कुंडली ({groomDetails.name})
+                  {isHi ? `वर कुंडली (${groomDetails.name})` : `Groom (${groomDetails.name})`}
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -724,7 +839,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
                 onPress={() => setChartPerson('bride')}
               >
                 <Text style={[styles.chartPersonText, chartPerson === 'bride' && styles.chartPersonTextActive]}>
-                  वधू कुंडली ({brideDetails.name})
+                  {isHi ? `वधू कुंडली (${brideDetails.name})` : `Bride (${brideDetails.name})`}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -756,7 +871,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
                       },
                     ]}
                   >
-                    लग्न कुंडली
+                    {isHi ? 'लग्न कुंडली' : 'Lagna Chart'}
                   </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -783,7 +898,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
                       },
                     ]}
                   >
-                    नवांश कुंडली (D9)
+                    {isHi ? 'नवांश कुंडली (D9)' : 'Navamsha Chart (D9)'}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -796,35 +911,36 @@ const KundaliMatchingResultScreen: React.FC = () => {
 
             {/* Planetary Positions Table */}
             <Text style={[styles.sectionHeading, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-              {chartPerson === 'groom' ? 'वर' : 'वधू'} ग्रह स्थिति (Planetary Positions)
+              {chartPerson === 'groom' ? (isHi ? 'वर' : 'Groom') : (isHi ? 'वधू' : 'Bride')}{' '}
+              {isHi ? 'ग्रह स्थिति (Planetary Positions)' : 'Planetary Positions'}
             </Text>
             <View style={[styles.tableCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
               <View style={[styles.tableHeaderRow, { backgroundColor: isDark ? '#2B1A1A' : HEADER_BG }]}>
-                <Text style={[styles.tableHeadCell, { flex: 1.2, textAlign: 'left', paddingLeft: 8 }]}>ग्रह</Text>
-                <Text style={[styles.tableHeadCell, { flex: 1 }]}>राशि</Text>
-                <Text style={[styles.tableHeadCell, { flex: 1 }]}>भाव</Text>
-                <Text style={[styles.tableHeadCell, { flex: 1.2 }]}>नक्षत्र</Text>
-                <Text style={[styles.tableHeadCell, { flex: 1 }]}>अंश</Text>
+                <Text style={[styles.tableHeadCell, { flex: 1.2, textAlign: 'left', paddingLeft: 8 }]}>{isHi ? 'ग्रह' : 'Planet'}</Text>
+                <Text style={[styles.tableHeadCell, { flex: 1 }]}>{isHi ? 'राशि' : 'Sign'}</Text>
+                <Text style={[styles.tableHeadCell, { flex: 1 }]}>{isHi ? 'भाव' : 'House'}</Text>
+                <Text style={[styles.tableHeadCell, { flex: 1.2 }]}>{isHi ? 'नक्षत्र' : 'Nakshatra'}</Text>
+                <Text style={[styles.tableHeadCell, { flex: 1 }]}>{isHi ? 'अंश' : 'Deg'}</Text>
               </View>
 
               {[
-                { planet: 'सूर्य (Sun)', rashi: chartPerson === 'groom' ? 'मकर' : 'मेष', house: chartPerson === 'groom' ? '2' : '6', nak: 'उत्तराषाढ़ा', deg: "14° 22'" },
-                { planet: 'चंद्र (Moon)', rashi: chartPerson === 'groom' ? 'मकर' : 'कन्या', house: chartPerson === 'groom' ? '2' : '11', nak: 'हस्त', deg: "18° 45'" },
-                { planet: 'मंगल (Mars)', rashi: chartPerson === 'groom' ? 'मकर' : 'कर्क', house: chartPerson === 'groom' ? '2' : '9', nak: 'श्रवण', deg: "04° 10'" },
-                { planet: 'बुध (Mercury)', rashi: chartPerson === 'groom' ? 'धनु' : 'वृषभ', house: chartPerson === 'groom' ? '1' : '7', nak: 'मूला', deg: "26° 18'" },
-                { planet: 'गुरु (Jupiter)', rashi: chartPerson === 'groom' ? 'धनु' : 'मीन', house: chartPerson === 'groom' ? '1' : '5', nak: 'पूर्वाषाढ़ा', deg: "09° 33'" },
-                { planet: 'शुक्र (Venus)', rashi: chartPerson === 'groom' ? 'कुंभ' : 'मिथुन', house: chartPerson === 'groom' ? '3' : '8', nak: 'शतभिषा', deg: "12° 50'" },
-                { planet: 'शनि (Saturn)', rashi: chartPerson === 'groom' ? 'मीन' : 'मेष', house: chartPerson === 'groom' ? '4' : '6', nak: 'रेवती', deg: "21° 05'" },
-                { planet: 'राहु (Rahu)', rashi: 'कन्या', house: '10', nak: 'चित्रा', deg: "11° 14'" },
-                { planet: 'केतु (Ketu)', rashi: 'मीन', house: '4', nak: 'रेवती', deg: "11° 14'" },
+                { planetHi: 'सूर्य (Sun)', planetEn: 'Sun', rashiHi: chartPerson === 'groom' ? 'मकर' : 'मेष', rashiEn: chartPerson === 'groom' ? 'Capricorn' : 'Aries', house: chartPerson === 'groom' ? '2' : '6', nakHi: 'उत्तराषाढ़ा', nakEn: 'Uttara Ashadha', deg: "14° 22'" },
+                { planetHi: 'चंद्र (Moon)', planetEn: 'Moon', rashiHi: chartPerson === 'groom' ? 'मकर' : 'कन्या', rashiEn: chartPerson === 'groom' ? 'Capricorn' : 'Virgo', house: chartPerson === 'groom' ? '2' : '11', nakHi: 'हस्त', nakEn: 'Hasta', deg: "18° 45'" },
+                { planetHi: 'मंगल (Mars)', planetEn: 'Mars', rashiHi: chartPerson === 'groom' ? 'मकर' : 'कर्क', rashiEn: chartPerson === 'groom' ? 'Capricorn' : 'Cancer', house: chartPerson === 'groom' ? '2' : '9', nakHi: 'श्रवण', nakEn: 'Shravana', deg: "04° 10'" },
+                { planetHi: 'बुध (Mercury)', planetEn: 'Mercury', rashiHi: chartPerson === 'groom' ? 'धनु' : 'वृषभ', rashiEn: chartPerson === 'groom' ? 'Sagittarius' : 'Taurus', house: chartPerson === 'groom' ? '1' : '7', nakHi: 'मूला', nakEn: 'Mula', deg: "26° 18'" },
+                { planetHi: 'गुरु (Jupiter)', planetEn: 'Jupiter', rashiHi: chartPerson === 'groom' ? 'धनु' : 'मीन', rashiEn: chartPerson === 'groom' ? 'Sagittarius' : 'Pisces', house: chartPerson === 'groom' ? '1' : '5', nakHi: 'पूर्वाषाढ़ा', nakEn: 'Purva Ashadha', deg: "09° 33'" },
+                { planetHi: 'शुक्र (Venus)', planetEn: 'Venus', rashiHi: chartPerson === 'groom' ? 'कुंभ' : 'मिथुन', rashiEn: chartPerson === 'groom' ? 'Aquarius' : 'Gemini', house: chartPerson === 'groom' ? '3' : '8', nakHi: 'शतभिषा', nakEn: 'Shatabhisha', deg: "12° 50'" },
+                { planetHi: 'शनि (Saturn)', planetEn: 'Saturn', rashiHi: chartPerson === 'groom' ? 'मीन' : 'मेष', rashiEn: chartPerson === 'groom' ? 'Pisces' : 'Aries', house: chartPerson === 'groom' ? '4' : '6', nakHi: 'रेवती', nakEn: 'Revati', deg: "21° 05'" },
+                { planetHi: 'राहु (Rahu)', planetEn: 'Rahu', rashiHi: 'कन्या', rashiEn: 'Virgo', house: '10', nakHi: 'चित्रा', nakEn: 'Chitra', deg: "11° 14'" },
+                { planetHi: 'केतु (Ketu)', planetEn: 'Ketu', rashiHi: 'मीन', rashiEn: 'Pisces', house: '4', nakHi: 'रेवती', nakEn: 'Revati', deg: "11° 14'" },
               ].map((item, idx) => (
                 <View key={idx} style={styles.tableDataRow}>
                   <Text style={[styles.tableCell, { flex: 1.2, textAlign: 'left', paddingLeft: 8, fontWeight: '600' }]}>
-                    {item.planet}
+                    {isHi ? item.planetHi : item.planetEn}
                   </Text>
-                  <Text style={[styles.tableCell, { flex: 1 }]}>{item.rashi}</Text>
+                  <Text style={[styles.tableCell, { flex: 1 }]}>{isHi ? item.rashiHi : item.rashiEn}</Text>
                   <Text style={[styles.tableCell, { flex: 1, fontWeight: '700' }]}>{item.house}</Text>
-                  <Text style={[styles.tableCell, { flex: 1.2 }]}>{item.nak}</Text>
+                  <Text style={[styles.tableCell, { flex: 1.2 }]}>{isHi ? item.nakHi : item.nakEn}</Text>
                   <Text style={[styles.tableCell, { flex: 1, color: MUTED_TEXT }]}>{item.deg}</Text>
                 </View>
               ))}
@@ -832,40 +948,74 @@ const KundaliMatchingResultScreen: React.FC = () => {
           </View>
         )}
 
-        {/* TAB 3: विस्तृत विश्लेषण */}
+        {/* TAB 3: विस्तृत विश्लेषण / Detailed Analysis */}
         {activeTab === 'analysis' && (
           <View style={styles.tabSectionWrap}>
             {/* Card 1: Koota Breakdown */}
             <View style={[styles.analysisCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
-              <Text style={styles.analysisCardTitle}>अष्टकूट फलादेश एवं विवेचना</Text>
+              <Text style={styles.analysisCardTitle}>
+                {isHi ? 'अष्टकूट फलादेश एवं विवेचना' : 'AshtaKoota Breakdown & Interpretation'}
+              </Text>
               <Text style={styles.analysisText}>
-                • <Text style={styles.boldLabel}>वर्ण (1/1):</Text> दोनों का वर्ण वैश्य होने से कार्य क्षेत्र, सामाजिक प्रतिष्ठा व आत्मसम्मान में पूर्ण तालमेल रहेगा।{'\n'}
-                • <Text style={styles.boldLabel}>वश्य (1/2):</Text> परस्पर आकर्षण व सौहार्द संतुलित है। दोनों एक-दूसरे के विचारों का आदर करेंगे।{'\n'}
-                • <Text style={styles.boldLabel}>तारा (3/3):</Text> जन्म तारा अति मित्र है, जिससे दीर्घायु, भाग्य एवं आरोग्य में वृद्धि होगी।{'\n'}
-                • <Text style={styles.boldLabel}>योनि (3/4):</Text> शारीरिक एवं मनोवैज्ञानिक सामंजस्य अनुकूल है।{'\n'}
-                • <Text style={styles.boldLabel}>ग्रह मैत्री (4/5):</Text> राशि स्वामियों (बुध व शनि) में नैसर्गिक मित्रता होने से वैचारिक एकरूपता रहेगी।{'\n'}
-                • <Text style={styles.boldLabel}>गण (1/6):</Text> देव व मनुष्य गण का मध्यम योग है। धैर्य व विवेक से गृहस्थ जीवन आनंदमय रहेगा।{'\n'}
-                • <Text style={styles.boldLabel}>भकूट (7/7):</Text> पूर्ण 7 अंक। भकूट दोष का अभाव परिवार में शांति व आर्थिक समृद्धि का प्रतीक है।{'\n'}
-                • <Text style={styles.boldLabel}>नाड़ी (8/8):</Text> नाड़ी दोष न होना संतति सुख, आनुवंशिक स्वास्थ्य व वैवाहिक दीर्घायु की पुष्टि करता है।
+                {isHi ? (
+                  <>
+                    • <Text style={styles.boldLabel}>वर्ण (1/1):</Text> दोनों का वर्ण वैश्य होने से कार्य क्षेत्र, सामाजिक प्रतिष्ठा व आत्मसम्मान में पूर्ण तालमेल रहेगा।{'\n'}
+                    • <Text style={styles.boldLabel}>वश्य (1/2):</Text> परस्पर आकर्षण व सौहार्द संतुलित है। दोनों एक-दूसरे के विचारों का आदर करेंगे।{'\n'}
+                    • <Text style={styles.boldLabel}>तारा (3/3):</Text> जन्म तारा अति मित्र है, जिससे दीर्घायु, भाग्य एवं आरोग्य में वृद्धि होगी।{'\n'}
+                    • <Text style={styles.boldLabel}>योनि (3/4):</Text> शारीरिक एवं मनोवैज्ञानिक सामंजस्य अनुकूल है।{'\n'}
+                    • <Text style={styles.boldLabel}>ग्रह मैत्री (4/5):</Text> राशि स्वामियों (बुध व शनि) में नैसर्गिक मित्रता होने से वैचारिक एकरूपता रहेगी।{'\n'}
+                    • <Text style={styles.boldLabel}>गण (1/6):</Text> देव व मनुष्य गण का मध्यम योग है। धैर्य व विवेक से गृहस्थ जीवन आनंदमय रहेगा।{'\n'}
+                    • <Text style={styles.boldLabel}>भकूट (7/7):</Text> पूर्ण 7 अंक। भकूट दोष का अभाव परिवार में शांति व आर्थिक समृद्धि का प्रतीक है।{'\n'}
+                    • <Text style={styles.boldLabel}>नाड़ी (8/8):</Text> नाड़ी दोष न होना संतति सुख, आनुवंशिक स्वास्थ्य व वैवाहिक दीर्घायु की पुष्टि करता है।
+                  </>
+                ) : (
+                  <>
+                    • <Text style={styles.boldLabel}>Varna (1/1):</Text> Both share Vaishya Varna, ensuring harmony in social status and work ethic.{'\n'}
+                    • <Text style={styles.boldLabel}>Vashya (1/2):</Text> Mutual affection and respect are balanced.{'\n'}
+                    • <Text style={styles.boldLabel}>Tara (3/3):</Text> Birth stars are highly compatible, favoring longevity, fortune, and health.{'\n'}
+                    • <Text style={styles.boldLabel}>Yoni (3/4):</Text> Physical and emotional compatibility is favorable.{'\n'}
+                    • <Text style={styles.boldLabel}>Graha Maitri (4/5):</Text> Friendly sign lords (Mercury & Saturn) promote mental alignment.{'\n'}
+                    • <Text style={styles.boldLabel}>Gana (1/6):</Text> Moderate Deva-Manushya combination; patience brings domestic peace.{'\n'}
+                    • <Text style={styles.boldLabel}>Bhakoot (7/7):</Text> Full 7 points; indicates peace, bonding, and financial prosperity.{'\n'}
+                    • <Text style={styles.boldLabel}>Nadi (8/8):</Text> Full 8 points; confirms strong genetic compatibility, health, and progeny happiness.
+                  </>
+                )}
               </Text>
             </View>
 
             {/* Card 2: Manglik Deep Dive */}
             <View style={[styles.analysisCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
-              <Text style={styles.analysisCardTitle}>मांगलिक विचार एवं शास्त्र सम्मत परिहार</Text>
+              <Text style={styles.analysisCardTitle}>
+                {isHi ? 'मांगलिक विचार एवं शास्त्र सम्मत परिहार' : 'Manglik Analysis & Scriptural Remedies'}
+              </Text>
               <Text style={styles.analysisText}>
-                शास्त्रीय नियमों के अनुसार, यदि एक कुंडली में मंगल दोष हो और दूसरी कुंडली में शुभ ग्रहों की दृष्टि अथवा गुण मिलान 28 से अधिक हो, तो मंगल दोष निष्प्रभावी हो जाता है।{'\n\n'}
-                <Text style={styles.boldLabel}>अनुशंसित पूजा विधान:</Text>{'\n'}
-                1. विवाह पूर्व कन्या के लिए 'कुंभ विवाह' अथवा 'शालिग्राम विवाह' कराना श्रेयस्कर होगा।{'\n'}
-                2. दांपत्य जीवन के शुभारंभ पर रुद्राभिषेक एवं नवग्रह शांति हवन संपन्न कराएं।
+                {isHi ? (
+                  <>
+                    शास्त्रीय नियमों के अनुसार, यदि एक कुंडली में मंगल दोष हो और दूसरी कुंडली में शुभ ग्रहों की दृष्टि अथवा गुण मिलान 28 से अधिक हो, तो मंगल दोष निष्प्रभावी हो जाता है।{'\n\n'}
+                    <Text style={styles.boldLabel}>अनुशंसित पूजा विधान:</Text>{'\n'}
+                    1. विवाह पूर्व कन्या के लिए 'कुंभ विवाह' अथवा 'शालिग्राम विवाह' कराना श्रेयस्कर होगा।{'\n'}
+                    2. दांपत्य जीवन के शुभारंभ पर रुद्राभिषेक एवं नवग्रह शांति हवन संपन्न कराएं।
+                  </>
+                ) : (
+                  <>
+                    According to classical texts, if one chart has mild Manglik Dosha while the partner chart has benefic planetary aspects and a Guna score above 27, the Dosha is neutralized.{'\n\n'}
+                    <Text style={styles.boldLabel}>Recommended Rituals:</Text>{'\n'}
+                    1. Performing Kumbh Vivah or Shaligram Vivah before marriage is auspicious.{'\n'}
+                    2. Conduct Rudrabhishek and Navagraha Shanti Hawan for a blessed married life.
+                  </>
+                )}
               </Text>
             </View>
 
             {/* Card 3: Final Astrological Verdict */}
             <View style={[styles.analysisCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
-              <Text style={styles.analysisCardTitle}>ज्योतिषीय निष्कर्ष एवं आशीर्वाद</Text>
+              <Text style={styles.analysisCardTitle}>
+                {isHi ? 'ज्योतिषीय निष्कर्ष एवं आशीर्वाद' : 'Astrological Verdict & Blessings'}
+              </Text>
               <Text style={[styles.analysisText, { color: PRIMARY_MAROON, fontWeight: '600' }]}>
-                कुल प्राप्तांक 28/36 (77.8%) उत्तम श्रेणी में आता है। दोनों जातकों की ग्रह दशाएं परस्पर पूरक हैं। यह विवाह संबंध वर-वधू एवं दोनों परिवारों के लिए मंगलमय एवं सुख-समृद्धिदायक रहेगा।
+                {isHi
+                  ? 'कुल प्राप्तांक 28/36 (77.8%) उत्तम श्रेणी में आता है। दोनों जातकों की ग्रह दशाएं परस्पर पूरक हैं। यह विवाह संबंध वर-वधू एवं दोनों परिवारों के लिए मंगलमय एवं सुख-समृद्धिदायक रहेगा।'
+                  : 'Total score 28/36 (77.8%) falls in the Excellent category. Both planetary Dashas complement each other, making this union auspicious and prosperous for both families.'}
               </Text>
             </View>
           </View>
@@ -874,7 +1024,9 @@ const KundaliMatchingResultScreen: React.FC = () => {
 
       {/* Fixed Bottom Action Bar */}
       <View style={[styles.bottomActionBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <Text style={styles.bottomBarLeftText}>आपकी ब्रांडिंग के साथ रिपोर्ट</Text>
+        <Text style={styles.bottomBarLeftText}>
+          {isHi ? 'आपकी ब्रांडिंग के साथ रिपोर्ट' : 'Report with your branding'}
+        </Text>
 
         <View style={styles.bottomBarBtnGroup}>
           {/* Export PDF Button */}
@@ -889,7 +1041,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
             ) : (
               <>
                 <Icon name="download" size={13} color={PRIMARY_MAROON} style={styles.btnIcon} />
-                <Text style={styles.exportBtnText}>एक्सपोर्ट</Text>
+                <Text style={styles.exportBtnText}>{isHi ? 'एक्सपोर्ट' : 'Export'}</Text>
               </>
             )}
           </TouchableOpacity>
@@ -901,7 +1053,7 @@ const KundaliMatchingResultScreen: React.FC = () => {
             activeOpacity={0.8}
           >
             <Icon name="share-2" size={13} color="#FFFFFF" style={styles.btnIcon} />
-            <Text style={styles.shareBtnText}>शेयर करें</Text>
+            <Text style={styles.shareBtnText}>{isHi ? 'शेयर करें' : 'Share'}</Text>
           </TouchableOpacity>
         </View>
       </View>

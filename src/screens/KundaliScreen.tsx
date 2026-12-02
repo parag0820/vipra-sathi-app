@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,17 +10,23 @@ import {
   TouchableOpacity,
   Alert,
   StatusBar,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme/ThemeContext';
+import { useAuth } from '../context/AuthContext';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { Feather as Icon } from '@expo/vector-icons';
 import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { SavedKundali, INITIAL_SAVED_KUNDALIS } from '../data/mockKundali';
+import { SavedKundali } from '../data/mockKundali';
+import { kundaliApi, mapApiToSavedKundali } from '../api/kundali';
+import { getValidUserId } from '../utils/objectId';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Kundali'>;
 
@@ -37,6 +43,7 @@ const INFO_TEXT = '#475569';
 
 const KundaliScreen = () => {
   const { isDark } = useTheme();
+  const { user } = useAuth();
   const navigation = useNavigation<NavigationProp>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -54,29 +61,78 @@ const KundaliScreen = () => {
   const [saveToRecent, setSaveToRecent] = useState(true);
   const [savedKundalis, setSavedKundalis] = useState<SavedKundali[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [genderFilter, setGenderFilter] = useState<'all' | 'male' | 'female'>('all');
+  const [isLoadingSaved, setIsLoadingSaved] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
   const [currentField, setCurrentField] = useState<'dob' | 'tob' | null>(null);
 
-  // Load saved kundalis from AsyncStorage
+  // Debounce search query for GET /kundali/get-by-user/:userId
   useEffect(() => {
-    const loadKundalis = async () => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // Load saved kundalis via GET /kundali/get-by-user/:userId
+  const loadSavedKundalis = useCallback(
+    async (refresh: boolean = false) => {
       try {
+        if (refresh) {
+          setIsRefreshing(true);
+        } else {
+          setIsLoadingSaved(true);
+        }
+
+        const token = await AsyncStorage.getItem('auth_token');
+        const rawId = user?.id || (user as any)?._id || (user as any)?.userId;
+        const effectiveUserId = await getValidUserId(rawId);
+
+        if (token) {
+          const list = await kundaliApi.getByUserId(effectiveUserId, {
+            saveKundali: true,
+            search: debouncedSearch || undefined,
+          });
+          setSavedKundalis(list);
+          if (!debouncedSearch) {
+            await AsyncStorage.setItem('@saved_kundalis', JSON.stringify(list));
+          }
+          return;
+        }
+
+        // Fallback to local storage when unauthenticated (guest mode)
         const stored = await AsyncStorage.getItem('@saved_kundalis');
         if (stored) {
           setSavedKundalis(JSON.parse(stored));
         } else {
-          setSavedKundalis(INITIAL_SAVED_KUNDALIS);
-          await AsyncStorage.setItem('@saved_kundalis', JSON.stringify(INITIAL_SAVED_KUNDALIS));
+          setSavedKundalis([]);
         }
       } catch (error) {
-        setSavedKundalis(INITIAL_SAVED_KUNDALIS);
+        console.error('Failed to load kundalis from API:', error);
+        try {
+          const stored = await AsyncStorage.getItem('@saved_kundalis');
+          if (stored) {
+            setSavedKundalis(JSON.parse(stored));
+          }
+        } catch {
+          // ignore storage error
+        }
+      } finally {
+        setIsLoadingSaved(false);
+        setIsRefreshing(false);
       }
-    };
-    loadKundalis();
-  }, []);
+    },
+    [user?.id, debouncedSearch]
+  );
+
+  useEffect(() => {
+    loadSavedKundalis(false);
+  }, [loadSavedKundalis]);
 
   const handleReset = () => {
     setCreateDetails({
@@ -89,45 +145,76 @@ const KundaliScreen = () => {
   };
 
   const handleGenerateKundali = async () => {
-    const name = createDetails.name.trim() || 'आदित्य मिश्रा';
-    const dob = createDetails.dob.trim() || '18/01/1996';
-    const tob = createDetails.tob.trim() || '06:45 AM';
-    const place = createDetails.place.trim() || 'प्रयागराज, उत्तर प्रदेश';
+    const name = createDetails.name.trim();
+    const dob = createDetails.dob.trim();
+    const tob = createDetails.tob.trim();
+    const place = createDetails.place.trim();
     const gender = createDetails.gender;
 
-    if (saveToRecent) {
-      const newKundali: SavedKundali = {
-        id: 'k_' + Date.now(),
+    if (!name || !dob || !tob || !place) {
+      Alert.alert(
+        t('common.required', 'आवश्यक जानकारी'),
+        t('kundali.fill_all_fields', 'कृपया पूरा नाम, जन्मतिथि, जन्मसमय और जन्म स्थान भरें।')
+      );
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const token = await AsyncStorage.getItem('auth_token');
+      const rawId = user?.id || (user as any)?._id || (user as any)?.userId;
+      const effectiveUserId = await getValidUserId(rawId);
+
+      if (token) {
+        const createdItem = await kundaliApi.create({
+          userId: effectiveUserId,
+          name,
+          gender: gender === 'female' ? 'FEMALE' : 'MALE',
+          dateOfBirth: dob,
+          timeOfBirth: tob,
+          birthPlace: place,
+          saveKundali: saveToRecent,
+        });
+
+        if (saveToRecent) {
+          const mapped = mapApiToSavedKundali(createdItem);
+          const updated = [
+            mapped,
+            ...savedKundalis.filter((k) => k.id !== mapped.id),
+          ];
+          setSavedKundalis(updated);
+          await AsyncStorage.setItem('@saved_kundalis', JSON.stringify(updated));
+        }
+      } else if (saveToRecent) {
+        const newKundali: SavedKundali = {
+          id: 'k_' + Date.now(),
+          name,
+          gender,
+          dob,
+          tob,
+          place,
+          savedAt: 'अभी सहेजा गया',
+        };
+        const updated = [
+          newKundali,
+          ...savedKundalis.filter((k) => k.name.toLowerCase() !== name.toLowerCase()),
+        ];
+        setSavedKundalis(updated);
+        await AsyncStorage.setItem('@saved_kundalis', JSON.stringify(updated));
+      }
+
+      navigation.navigate('KundaliGenerated', {
         name,
-        gender,
         dob,
         tob,
         place,
-        rashi: 'मेष (Mesh)',
-        nakshatra: 'अश्विनी (Ashwini)',
-        lagna: 'सिंह (Leo)',
-        savedAt: 'अभी सहेजा गया',
-      };
-
-      const updated = [
-        newKundali,
-        ...savedKundalis.filter((k) => k.name.toLowerCase() !== name.toLowerCase()),
-      ];
-      setSavedKundalis(updated);
-      try {
-        await AsyncStorage.setItem('@saved_kundalis', JSON.stringify(updated));
-      } catch (err) {
-        console.error('Failed to save kundali', err);
-      }
+        gender,
+      });
+    } catch (err) {
+      console.error('Failed to create kundali:', err);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    navigation.navigate('KundaliGenerated', {
-      name,
-      dob,
-      tob,
-      place,
-      gender,
-    });
   };
 
   const handleDeleteKundali = (id: string, name: string) => {
@@ -321,6 +408,14 @@ const KundaliScreen = () => {
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => loadSavedKundalis(true)}
+            colors={[PRIMARY_MAROON]}
+            tintColor={PRIMARY_MAROON}
+          />
+        }
       >
         {activeTab === 'create' ? (
           <>
@@ -555,7 +650,7 @@ const KundaliScreen = () => {
                       ]}
                       numberOfLines={1}
                     >
-                      {createDetails.tob || t('kundali.tob_placeholder', '06:45 AM')}
+                      {createDetails.tob || t('kundali.tob_placeholder', '06:45')}
                     </Text>
                     <Icon name="clock" size={12} color={PRIMARY_MAROON} />
                   </TouchableOpacity>
@@ -668,19 +763,26 @@ const KundaliScreen = () => {
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.generateBtn}
+                  style={[styles.generateBtn, isSubmitting && { opacity: 0.7 }]}
                   onPress={handleGenerateKundali}
                   activeOpacity={0.8}
+                  disabled={isSubmitting}
                 >
-                  <Text style={styles.generateBtnText}>
-                    {t('kundali.generate_btn', 'कुंडली बनाएँ')}
-                  </Text>
-                  <Icon
-                    name="arrow-right"
-                    size={14}
-                    color="#FFFFFF"
-                    style={{ marginLeft: 6 }}
-                  />
+                  {isSubmitting ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Text style={styles.generateBtnText}>
+                        {t('kundali.generate_btn', 'कुंडली बनाएँ')}
+                      </Text>
+                      <Icon
+                        name="arrow-right"
+                        size={14}
+                        color="#FFFFFF"
+                        style={{ marginLeft: 6 }}
+                      />
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
             </View>
@@ -893,7 +995,14 @@ const KundaliScreen = () => {
             </View>
 
             {/* Empty or List */}
-            {filteredSavedKundalis.length === 0 ? (
+            {isLoadingSaved && savedKundalis.length === 0 ? (
+              <View style={{ paddingVertical: 32, alignItems: 'center' }}>
+                <ActivityIndicator size="small" color={PRIMARY_MAROON} />
+                <Text style={{ fontSize: 11.5, color: textSecondary, marginTop: 8 }}>
+                  कुंडलियां लोड हो रही हैं...
+                </Text>
+              </View>
+            ) : filteredSavedKundalis.length === 0 ? (
               <View
                 style={[
                   styles.emptyBox,
@@ -1090,27 +1199,36 @@ const KundaliScreen = () => {
         )}
       </ScrollView>
 
-      <DatePicker
-        modal
-        open={pickerVisible}
-        theme={isDark ? 'dark' : 'light'}
-        date={new Date()}
-        mode={pickerMode}
+      <CalendarDateModal
+        visible={pickerVisible && pickerMode === 'date'}
         onConfirm={(date) => {
           setPickerVisible(false);
-          let formattedValue = '';
-          if (pickerMode === 'date') {
-            formattedValue = `${String(date.getDate()).padStart(2, '0')}/${String(
-              date.getMonth() + 1
-            ).padStart(2, '0')}/${date.getFullYear()}`;
-          } else {
-            let hours = date.getHours();
-            const ampm = hours >= 12 ? 'PM' : 'AM';
-            hours = hours % 12;
-            hours = hours ? hours : 12;
-            const minutes = String(date.getMinutes()).padStart(2, '0');
-            formattedValue = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+          const formattedValue = `${String(date.getDate()).padStart(2, '0')}/${String(
+            date.getMonth() + 1
+          ).padStart(2, '0')}/${date.getFullYear()}`;
+          if (currentField) {
+            setCreateDetails((prev) => ({
+              ...prev,
+              [currentField]: formattedValue,
+            }));
           }
+        }}
+        onCancel={() => setPickerVisible(false)}
+      />
+
+      <DatePicker
+        modal
+        open={pickerVisible && pickerMode === 'time'}
+        theme={isDark ? 'dark' : 'light'}
+        date={new Date()}
+        mode="time"
+        locale="en_GB"
+        is24hourSource="locale"
+        onConfirm={(date) => {
+          setPickerVisible(false);
+          const hours = String(date.getHours()).padStart(2, '0');
+          const minutes = String(date.getMinutes()).padStart(2, '0');
+          const formattedValue = `${hours}:${minutes}`;
 
           if (currentField) {
             setCreateDetails((prev) => ({

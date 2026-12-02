@@ -17,7 +17,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Feather as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
+import { useTranslation } from 'react-i18next';
+import { AppNotify } from '../utils/appNotify';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
 import { useYajmans } from '../hooks/useYajmans';
@@ -44,6 +45,8 @@ const YajmanListScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
   const isTablet = width >= 600;
 
   const { yajmans, isLoading, refreshYajmans, deleteYajman } = useYajmans();
@@ -162,18 +165,18 @@ const YajmanListScreen = () => {
   // Contact actions
   const handleCall = (phone?: string) => {
     if (!phone) {
-      Toast.show({ type: 'info', text1: 'फ़ोन नंबर उपलब्ध नहीं है' });
+      AppNotify.show({ type: 'info', text1: 'फ़ोन नंबर उपलब्ध नहीं है' });
       return;
     }
     const cleanNumber = phone.replace(/[^\d+]/g, '');
     Linking.openURL(`tel:${cleanNumber}`).catch(() => {
-      Toast.show({ type: 'error', text1: 'कॉल शुरू नहीं हो सकी' });
+      AppNotify.show({ type: 'error', text1: 'कॉल शुरू नहीं हो सकी' });
     });
   };
 
   const handleWhatsApp = (phone?: string, name?: string) => {
     if (!phone) {
-      Toast.show({ type: 'info', text1: 'व्हाट्सएप नंबर उपलब्ध नहीं है' });
+      AppNotify.show({ type: 'info', text1: 'व्हाट्सएप नंबर उपलब्ध नहीं है' });
       return;
     }
     const cleanNumber = phone.replace(/[^\d]/g, '');
@@ -181,7 +184,7 @@ const YajmanListScreen = () => {
     const url = `whatsapp://send?phone=${cleanNumber}&text=${message}`;
     Linking.openURL(url).catch(() => {
       Linking.openURL(`https://wa.me/${cleanNumber}?text=${message}`).catch(() => {
-        Toast.show({ type: 'error', text1: 'व्हाट्सएप ऐप नहीं खुला' });
+        AppNotify.show({ type: 'error', text1: 'व्हाट्सएप ऐप नहीं खुला' });
       });
     });
   };
@@ -375,12 +378,14 @@ const YajmanListScreen = () => {
               style={styles.backBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Icon name="arrow-left" size={20} color="#1F2937" />
+              <Icon name="chevron-left" size={24} color={PRIMARY_MAROON} />
             </TouchableOpacity>
           )}
           <View style={styles.headerTitleCol}>
-            <Text style={styles.headerTitle}>यजमान</Text>
-            <Text style={styles.headerSubtitle}>कुल {categoryCounts.all} यजमान</Text>
+            <Text style={styles.headerTitle}>{isHi ? 'यजमान' : 'Yajman'}</Text>
+            <Text style={styles.headerSubtitle}>
+              {isHi ? `कुल ${categoryCounts.all} यजमान` : `Total ${categoryCounts.all} Yajmans`}
+            </Text>
           </View>
         </View>
 
@@ -392,7 +397,9 @@ const YajmanListScreen = () => {
             onPress={() => navigation.navigate('YajmanForm', {})}
           >
             <Icon name="plus" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-            <Text style={styles.addYajmanBtnText}>नया यजमान</Text>
+            <Text style={styles.addYajmanBtnText}>
+              {isHi ? 'नया यजमान' : 'New Yajman'}
+            </Text>
           </TouchableOpacity>
 
           {/* Three dots menu ⋮ */}
@@ -412,7 +419,7 @@ const YajmanListScreen = () => {
           <Icon name="search" size={15} color="#6B7280" style={{ marginRight: 8 }} />
           <TextInput
             style={styles.searchInput}
-            placeholder="नाम, मोबाइल या शहर खोजें"
+            placeholder={isHi ? 'नाम, मोबाइल या शहर खोजें' : 'Search name, mobile or city'}
             placeholderTextColor="#9CA3AF"
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -447,7 +454,7 @@ const YajmanListScreen = () => {
                 selectedCategory === 'all' ? styles.categoryPillTextActive : styles.categoryPillTextInactive,
               ]}
             >
-              सभी {categoryCounts.all}
+              {isHi ? 'सभी' : 'All'} {categoryCounts.all}
             </Text>
           </TouchableOpacity>
 
@@ -466,7 +473,7 @@ const YajmanListScreen = () => {
                 selectedCategory === 'व्यक्तिगत' ? styles.categoryPillTextActive : styles.categoryPillTextInactive,
               ]}
             >
-              व्यक्तिगत {categoryCounts.vyaktigat}
+              {isHi ? 'व्यक्तिगत' : 'Personal'} {categoryCounts.vyaktigat}
             </Text>
           </TouchableOpacity>
 
@@ -485,7 +492,7 @@ const YajmanListScreen = () => {
                 selectedCategory === 'परिवार' ? styles.categoryPillTextActive : styles.categoryPillTextInactive,
               ]}
             >
-              परिवार {categoryCounts.parivar}
+              {isHi ? 'परिवार' : 'Family'} {categoryCounts.parivar}
             </Text>
           </TouchableOpacity>
 
@@ -504,7 +511,7 @@ const YajmanListScreen = () => {
                 selectedCategory === 'संस्था' ? styles.categoryPillTextActive : styles.categoryPillTextInactive,
               ]}
             >
-              संस्था {categoryCounts.sanstha}
+              {isHi ? 'संस्था' : 'Organization'} {categoryCounts.sanstha}
             </Text>
           </TouchableOpacity>
         </ScrollView>
@@ -512,14 +519,12 @@ const YajmanListScreen = () => {
 
       {/* 4. Sort and View Toggle Bar */}
       <View style={styles.sortViewBar}>
-        {/* Sort: नाम के अनुसार ↑↓ */}
         <TouchableOpacity style={styles.sortBtn} onPress={toggleSort} activeOpacity={0.7}>
           <Text style={styles.sortBtnText}>
-            नाम के अनुसार {sortOrder === 'asc' ? '↑' : '↓'}
+            {isHi ? 'नाम के अनुसार' : 'By Name'} {sortOrder === 'asc' ? '↑' : '↓'}
           </Text>
         </TouchableOpacity>
 
-        {/* View Mode: := सूची | ⊞ ग्रिड */}
         <View style={styles.viewToggleGroup}>
           <TouchableOpacity
             style={[styles.viewToggleBtn, viewMode === 'list' && styles.viewToggleBtnActive]}
@@ -527,7 +532,7 @@ const YajmanListScreen = () => {
           >
             <Icon name="list" size={13} color={viewMode === 'list' ? PRIMARY_MAROON : '#6B7280'} />
             <Text style={[styles.viewToggleText, viewMode === 'list' && styles.viewToggleTextActive]}>
-              सूची
+              {isHi ? 'सूची' : 'List'}
             </Text>
           </TouchableOpacity>
 
@@ -537,7 +542,7 @@ const YajmanListScreen = () => {
           >
             <Icon name="grid" size={13} color={viewMode === 'grid' ? PRIMARY_MAROON : '#6B7280'} />
             <Text style={[styles.viewToggleText, viewMode === 'grid' && styles.viewToggleTextActive]}>
-              ग्रिड
+              {isHi ? 'ग्रिड' : 'Grid'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -562,29 +567,36 @@ const YajmanListScreen = () => {
           filteredYajmans.length > 0 ? (
             <View style={styles.listFooter}>
               <Text style={styles.footerCountText}>
-                {Math.min(itemsToShow, filteredYajmans.length)} / {filteredYajmans.length} यजमान
+                {Math.min(itemsToShow, filteredYajmans.length)} / {filteredYajmans.length}{' '}
+                {isHi ? 'यजमान' : 'Yajmans'}
               </Text>
               {itemsToShow < filteredYajmans.length ? (
                 <TouchableOpacity
                   style={styles.moreBtn}
                   onPress={() => setItemsToShow(prev => prev + 10)}
                 >
-                  <Text style={styles.moreBtnText}>और देखें ˅</Text>
+                  <Text style={styles.moreBtnText}>{isHi ? 'और देखें ˅' : 'Show More ˅'}</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
           ) : (
             <View style={styles.emptyContainer}>
               <Icon name="users" size={36} color="#D1D5DB" />
-              <Text style={styles.emptyTitle}>कोई यजमान नहीं मिला</Text>
-              <Text style={styles.emptySubtitle}>पूजा और अनुष्ठान के लिए यजमान जोड़ें</Text>
+              <Text style={styles.emptyTitle}>
+                {isHi ? 'कोई यजमान नहीं मिला' : 'No Yajman found'}
+              </Text>
+              <Text style={styles.emptySubtitle}>
+                {isHi ? 'पूजा और अनुष्ठान के लिए यजमान जोड़ें' : 'Add a Yajman for pooja and rituals'}
+              </Text>
               <TouchableOpacity
                 style={styles.emptyAddBtn}
                 onPress={() => navigation.navigate('YajmanForm', {})}
                 activeOpacity={0.8}
               >
                 <Icon name="plus" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-                <Text style={styles.emptyAddBtnText}>नया यजमान जोड़ें</Text>
+                <Text style={styles.emptyAddBtnText}>
+                  {isHi ? 'नया यजमान जोड़ें' : 'Add New Yajman'}
+                </Text>
               </TouchableOpacity>
             </View>
           )
@@ -599,11 +611,16 @@ const YajmanListScreen = () => {
               style={styles.menuItem}
               onPress={() => {
                 setIsMenuOpen(false);
-                Toast.show({ type: 'success', text1: 'यजमान सूची निर्यात की जा रही है (PDF/Excel)' });
+                AppNotify.show({
+                  type: 'success',
+                  text1: isHi ? 'यजमान सूची निर्यात की जा रही है (PDF/Excel)' : 'Exporting Yajman List (PDF/Excel)',
+                });
               }}
             >
               <Icon name="download" size={15} color="#374151" style={{ marginRight: 10 }} />
-              <Text style={styles.menuItemText}>यजमान सूची निर्यात करें</Text>
+              <Text style={styles.menuItemText}>
+                {isHi ? 'यजमान सूची निर्यात करें' : 'Export Yajman List'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -611,11 +628,16 @@ const YajmanListScreen = () => {
               onPress={() => {
                 setIsMenuOpen(false);
                 refreshYajmans();
-                Toast.show({ type: 'info', text1: 'यजमान डेटा ताज़ा किया गया' });
+                AppNotify.show({
+                  type: 'info',
+                  text1: isHi ? 'यजमान डेटा ताज़ा किया गया' : 'Yajman data refreshed',
+                });
               }}
             >
               <Icon name="refresh-cw" size={15} color="#374151" style={{ marginRight: 10 }} />
-              <Text style={styles.menuItemText}>डेटा रीफ़्रेश करें</Text>
+              <Text style={styles.menuItemText}>
+                {isHi ? 'डेटा रीफ़्रेश करें' : 'Refresh Data'}
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -627,7 +649,7 @@ const YajmanListScreen = () => {
             >
               <Icon name="user-plus" size={15} color={PRIMARY_MAROON} style={{ marginRight: 10 }} />
               <Text style={[styles.menuItemText, { color: PRIMARY_MAROON, fontWeight: '600' }]}>
-                नया यजमान जोड़ें
+                {isHi ? 'नया यजमान जोड़ें' : 'Add New Yajman'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -639,40 +661,57 @@ const YajmanListScreen = () => {
         <TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setIsFilterOpen(false)}>
           <View style={styles.filterModalCard}>
             <View style={styles.filterModalHeader}>
-              <Text style={styles.filterModalTitle}>यजमान फ़िल्टर</Text>
+              <Text style={styles.filterModalTitle}>
+                {isHi ? 'यजमान फ़िल्टर' : 'Filter Yajmans'}
+              </Text>
               <TouchableOpacity onPress={() => setIsFilterOpen(false)}>
                 <Icon name="x" size={18} color="#6B7280" />
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.filterSectionLabel}>श्रेणी अनुसार:</Text>
+            <Text style={styles.filterSectionLabel}>
+              {isHi ? 'श्रेणी अनुसार:' : 'By Category:'}
+            </Text>
             <View style={styles.filterModalOptionsRow}>
-              {(['all', 'व्यक्तिगत', 'परिवार', 'संस्था'] as const).map(cat => (
-                <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.filterChoicePill,
-                    selectedCategory === cat && styles.filterChoicePillActive,
-                  ]}
-                  onPress={() => setSelectedCategory(cat)}
-                >
-                  <Text
+              {(['all', 'व्यक्तिगत', 'परिवार', 'संस्था'] as const).map(cat => {
+                const label = isHi
+                  ? cat === 'all' ? 'सभी' : cat
+                  : cat === 'all'
+                    ? 'All'
+                    : cat === 'व्यक्तिगत'
+                      ? 'Personal'
+                      : cat === 'परिवार'
+                        ? 'Family'
+                        : 'Organization';
+                return (
+                  <TouchableOpacity
+                    key={cat}
                     style={[
-                      styles.filterChoiceText,
-                      selectedCategory === cat && styles.filterChoiceTextActive,
+                      styles.filterChoicePill,
+                      selectedCategory === cat && styles.filterChoicePillActive,
                     ]}
+                    onPress={() => setSelectedCategory(cat)}
                   >
-                    {cat === 'all' ? 'सभी' : cat}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <Text
+                      style={[
+                        styles.filterChoiceText,
+                        selectedCategory === cat && styles.filterChoiceTextActive,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             <TouchableOpacity
               style={styles.filterApplyBtn}
               onPress={() => setIsFilterOpen(false)}
             >
-              <Text style={styles.filterApplyBtnText}>फ़िल्टर लागू करें</Text>
+              <Text style={styles.filterApplyBtnText}>
+                {isHi ? 'फ़िल्टर लागू करें' : 'Apply Filter'}
+              </Text>
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
@@ -682,13 +721,19 @@ const YajmanListScreen = () => {
       <Modal visible={!!yajmanToDelete} transparent animationType="fade" onRequestClose={() => setYajmanToDelete(null)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.confirmDeleteCard}>
-            <Text style={styles.confirmDeleteTitle}>यजमान हटाएं?</Text>
+            <Text style={styles.confirmDeleteTitle}>
+              {isHi ? 'यजमान हटाएं?' : 'Delete Yajman?'}
+            </Text>
             <Text style={styles.confirmDeleteSubtitle}>
-              क्या आप वाकई <Text style={{ fontWeight: 'bold' }}>{yajmanToDelete?.name}</Text> को हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।
+              {isHi ? (
+                <>क्या आप वाकई <Text style={{ fontWeight: 'bold' }}>{yajmanToDelete?.name}</Text> को हटाना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।</>
+              ) : (
+                <>Are you sure you want to delete <Text style={{ fontWeight: 'bold' }}>{yajmanToDelete?.name}</Text>? This action cannot be undone.</>
+              )}
             </Text>
             <View style={styles.confirmDeleteActions}>
               <TouchableOpacity style={styles.cancelDeleteBtn} onPress={() => setYajmanToDelete(null)}>
-                <Text style={styles.cancelDeleteBtnText}>रद्द करें</Text>
+                <Text style={styles.cancelDeleteBtnText}>{isHi ? 'रद्द करें' : 'Cancel'}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.deleteConfirmBtn}
@@ -699,7 +744,7 @@ const YajmanListScreen = () => {
                   }
                 }}
               >
-                <Text style={styles.deleteConfirmBtnText}>हटाएं</Text>
+                <Text style={styles.deleteConfirmBtnText}>{isHi ? 'हटाएं' : 'Delete'}</Text>
               </TouchableOpacity>
             </View>
           </View>

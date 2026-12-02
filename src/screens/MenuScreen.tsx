@@ -124,12 +124,6 @@ const MenuScreen = () => {
       screen: 'Subscription',
       badge: isHi ? 'सक्रिय' : 'Active',
     },
-    {
-      title: t('menu.settings', isHi ? 'सेटिंग्स' : 'Settings'),
-      subtitle: isHi ? 'खाता और ऐप प्राथमिकताएँ' : 'Account & app preferences',
-      icon: 'settings',
-      screen: 'Settings',
-    },
   ];
 
   const communitySupportItems: MenuItemConfig[] = [

@@ -3,6 +3,9 @@ import { GodCategory } from '../data/godCategories';
 import {
   Pooja,
   PoojaApiItem,
+  PoojaCategory,
+  PoojaSubCategory,
+  SubCategoryQueryParams,
   PoojaNoteApiItem,
   PoojaPersonalNote,
   CreatePoojaNotePayload,
@@ -210,10 +213,97 @@ export const matchesGodCategory = (pooja: Pooja, god: GodCategory): boolean => {
   return resolvedId === god.id;
 };
 
+export const poojaCategoryApi = {
+  getAll: async (): Promise<PoojaCategory[]> => {
+    const response = await axiosInstance.get<{
+      success?: boolean;
+      message?: string;
+      count?: number;
+      data?: PoojaCategory[];
+    }>('/pooja-library-category/get-all');
+
+    const payload = response.data;
+    const rawList: PoojaCategory[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+    return rawList.filter((cat) => Boolean(cat._id && cat.categoryName));
+  },
+};
+
+export const poojaSubCategoryApi = {
+  getAll: async (params?: SubCategoryQueryParams): Promise<PoojaSubCategory[]> => {
+    const cleanParams: Record<string, any> = {};
+    if (params) {
+      if (params.categoryId) cleanParams.categoryId = params.categoryId;
+      if (params.parentSubCategoryId !== undefined) cleanParams.parentSubCategoryId = params.parentSubCategoryId;
+      if (params.level !== undefined) cleanParams.level = params.level;
+      if (params.isActive !== undefined) cleanParams.isActive = params.isActive;
+      if (params.search) cleanParams.search = params.search;
+      if (params.page !== undefined) cleanParams.page = params.page;
+      if (params.limit !== undefined) cleanParams.limit = params.limit;
+    }
+
+    const response = await axiosInstance.get<{
+      success?: boolean;
+      message?: string;
+      count?: number;
+      data?: PoojaSubCategory[];
+    }>('/pooja-library-sub-category/get-all', {
+      params: Object.keys(cleanParams).length > 0 ? cleanParams : undefined,
+    });
+
+    const payload = response.data;
+    const rawList: PoojaSubCategory[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+    return rawList.filter((sub) => Boolean(sub._id && sub.subCategoryName));
+  },
+};
+
 export const poojaApi = {
   getAll: async (): Promise<Pooja[]> => {
     const response = await axiosInstance.get<PoojaListApiResponse | PoojaApiItem[]>(
       '/pooja/get-all'
+    );
+    const payload = response.data;
+    const rawList: PoojaApiItem[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+    return rawList.map(mapApiToPooja).filter((p) => Boolean(p.id));
+  },
+
+  getByCategoryId: async (categoryId: string): Promise<Pooja[]> => {
+    const response = await axiosInstance.get<PoojaListApiResponse | PoojaApiItem[]>(
+      '/pooja/get-all',
+      {
+        params: { categoryId },
+      }
+    );
+    const payload = response.data;
+    const rawList: PoojaApiItem[] = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : [];
+
+    return rawList.map(mapApiToPooja).filter((p) => Boolean(p.id));
+  },
+
+  getBySubCategoryId: async (subCategoryId: string): Promise<Pooja[]> => {
+    const response = await axiosInstance.get<PoojaListApiResponse | PoojaApiItem[]>(
+      '/pooja/get-all',
+      {
+        params: { subCategoryId },
+      }
     );
     const payload = response.data;
     const rawList: PoojaApiItem[] = Array.isArray(payload)

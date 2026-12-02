@@ -14,9 +14,10 @@ import {
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Feather as Icon } from '@expo/vector-icons';
-import DatePicker from 'react-native-date-picker';
+import { useTranslation } from 'react-i18next';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
 import { useYajmans } from '../hooks/useYajmans';
@@ -39,6 +40,8 @@ const YajmanFormScreen = () => {
   const route = useRoute<FormRouteProp>();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
   const isTablet = width >= 600;
 
   const { addYajman, updateYajman } = useYajmans();
@@ -125,7 +128,7 @@ const YajmanFormScreen = () => {
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'आवश्यक जानकारी भरें',
         text2: 'कृपया नाम और मोबाइल नंबर दर्ज करें',
@@ -154,10 +157,10 @@ const YajmanFormScreen = () => {
 
       navigation.goBack();
     } catch (error) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
-        text1: 'त्रुटि',
-        text2: 'यजमान सहेजने में विफल। कृपया पुनः प्रयास करें।',
+        text1: isHi ? 'त्रुटि' : 'Error',
+        text2: isHi ? 'यजमान सहेजने में विफल। कृपया पुनः प्रयास करें।' : 'Failed to save Yajman. Please try again.',
       });
     } finally {
       setIsSubmitting(false);
@@ -216,7 +219,9 @@ const YajmanFormScreen = () => {
         activeOpacity={0.8}
       >
         <Text style={[styles.datePickerText, !dates[field] && styles.placeholderText]}>
-          {dates[field] ? dates[field]!.toLocaleDateString('hi-IN') : `चुनें`}
+          {dates[field]
+            ? dates[field]!.toLocaleDateString(isHi ? 'hi-IN' : 'en-IN')
+            : isHi ? 'चुनें' : 'Select'}
         </Text>
         <Icon name="calendar" size={14} color={PRIMARY_MAROON} />
       </TouchableOpacity>
@@ -245,15 +250,19 @@ const YajmanFormScreen = () => {
           onPress={() => navigation.goBack()}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Icon name="arrow-left" size={20} color="#1F2937" />
+          <Icon name="chevron-left" size={24} color={PRIMARY_MAROON} />
         </TouchableOpacity>
 
         <View style={styles.headerTitleCol}>
           <Text style={styles.headerTitle}>
-            {isEditing ? 'यजमान संपादित करें' : 'नया यजमान जोड़ें'}
+            {isEditing
+              ? isHi ? 'यजमान संपादित करें' : 'Edit Yajman'
+              : isHi ? 'नया यजमान जोड़ें' : 'Add New Yajman'}
           </Text>
           <Text style={styles.headerSubtitle}>
-            {isEditing ? 'यजमान की जानकारी बदलें' : 'यजमान की संपूर्ण जानकारी भरें'}
+            {isEditing
+              ? isHi ? 'यजमान की जानकारी बदलें' : 'Update Yajman details'
+              : isHi ? 'यजमान की संपूर्ण जानकारी भरें' : 'Fill in Yajman details'}
           </Text>
         </View>
       </View>
@@ -268,23 +277,39 @@ const YajmanFormScreen = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Section 1: व्यक्तिगत विवरण (Personal Details) */}
+        {/* Section 1: Personal Details */}
         <View style={styles.formCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.sectionIconBg}>
               <Icon name="user" size={13} color={PRIMARY_MAROON} />
             </View>
-            <Text style={styles.cardHeaderTitle}>व्यक्तिगत विवरण</Text>
+            <Text style={styles.cardHeaderTitle}>
+              {isHi ? 'व्यक्तिगत विवरण' : 'Personal Details'}
+            </Text>
           </View>
 
-          {renderInput('name', 'पूरा नाम', 'यजमान का पूरा नाम दर्ज करें', { required: true })}
+          {renderInput(
+            'name',
+            isHi ? 'पूरा नाम' : 'Full Name',
+            isHi ? 'यजमान का पूरा नाम दर्ज करें' : 'Enter full name of Yajman',
+            { required: true }
+          )}
 
           {/* Quick Category Selection matching YajmanListScreen pills */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>यजमान श्रेणी</Text>
+            <Text style={styles.label}>{isHi ? 'यजमान श्रेणी' : 'Yajman Category'}</Text>
             <View style={styles.categoryPillsRow}>
               {allCategoryNames.map(cat => {
                 const isSelected = formData.category === cat;
+                const displayCat = isHi
+                  ? cat
+                  : cat === 'व्यक्तिगत'
+                    ? 'Personal'
+                    : cat === 'परिवार'
+                      ? 'Family'
+                      : cat === 'संस्था'
+                        ? 'Organization'
+                        : cat;
                 return (
                   <TouchableOpacity
                     key={cat}
@@ -293,7 +318,7 @@ const YajmanFormScreen = () => {
                     activeOpacity={0.7}
                   >
                     <Text style={[styles.categoryPillText, isSelected && styles.categoryPillTextActive]}>
-                      {cat}
+                      {displayCat}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -301,22 +326,33 @@ const YajmanFormScreen = () => {
             </View>
           </View>
 
-          {renderInput('remark', 'गोत्र / परिचय', 'उदा. गोत्र: भारद्वाज, परिवार के 4 सदस्य')}
+          {renderInput(
+            'remark',
+            isHi ? 'गोत्र / परिचय' : 'Gotra / Note',
+            isHi ? 'उदा. गोत्र: भारद्वाज, परिवार के 4 सदस्य' : 'e.g. Gotra: Bharadwaj, 4 family members'
+          )}
         </View>
 
-        {/* Section 2: संपर्क जानकारी (Contact Information) */}
+        {/* Section 2: Contact Information */}
         <View style={styles.formCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.sectionIconBg}>
               <Icon name="phone" size={13} color={PRIMARY_MAROON} />
             </View>
-            <Text style={styles.cardHeaderTitle}>संपर्क जानकारी</Text>
+            <Text style={styles.cardHeaderTitle}>
+              {isHi ? 'संपर्क जानकारी' : 'Contact Information'}
+            </Text>
           </View>
 
-          {renderInput('callingMobile', 'कॉलिंग मोबाइल नंबर', '10 अंकों का मोबाइल नंबर', {
-            keyboardType: 'numeric',
-            required: true,
-          })}
+          {renderInput(
+            'callingMobile',
+            isHi ? 'कॉलिंग मोबाइल नंबर' : 'Calling Mobile Number',
+            isHi ? '10 अंकों का मोबाइल नंबर' : '10-digit mobile number',
+            {
+              keyboardType: 'numeric',
+              required: true,
+            }
+          )}
 
           {/* Sync checkbox */}
           <TouchableOpacity
@@ -333,61 +369,82 @@ const YajmanFormScreen = () => {
             <View style={[styles.checkboxSquare, sameAsCalling && styles.checkboxSquareActive]}>
               {sameAsCalling && <Icon name="check" size={12} color="#FFFFFF" />}
             </View>
-            <Text style={styles.checkboxLabel}>व्हाट्सएप नंबर कॉलिंग नंबर के समान है</Text>
+            <Text style={styles.checkboxLabel}>
+              {isHi ? 'व्हाट्सएप नंबर कॉलिंग नंबर के समान है' : 'WhatsApp number is same as calling number'}
+            </Text>
           </TouchableOpacity>
 
           {!sameAsCalling ? (
-            renderInput('whatsappMobile', 'व्हाट्सएप नंबर', 'व्हाट्सएप नंबर दर्ज करें', {
-              keyboardType: 'numeric',
-            })
+            renderInput(
+              'whatsappMobile',
+              isHi ? 'व्हाट्सएप नंबर' : 'WhatsApp Number',
+              isHi ? 'व्हाट्सएप नंबर दर्ज करें' : 'Enter WhatsApp number',
+              { keyboardType: 'numeric' }
+            )
           ) : null}
 
-          {renderInput('email', 'ईमेल पता (वैकल्पिक)', 'उदा. yajman@gmail.com', {
-            keyboardType: 'email-address',
-          })}
+          {renderInput(
+            'email',
+            isHi ? 'ईमेल पता (वैकल्पिक)' : 'Email Address (Optional)',
+            isHi ? 'उदा. yajman@gmail.com' : 'e.g. yajman@gmail.com',
+            { keyboardType: 'email-address' }
+          )}
         </View>
 
-        {/* Section 3: स्थान व पता (Address & Location) */}
+        {/* Section 3: Address & Location */}
         <View style={styles.formCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.sectionIconBg}>
               <Icon name="map-pin" size={13} color={PRIMARY_MAROON} />
             </View>
-            <Text style={styles.cardHeaderTitle}>स्थान व पता</Text>
+            <Text style={styles.cardHeaderTitle}>
+              {isHi ? 'स्थान व पता' : 'Address & Location'}
+            </Text>
           </View>
 
           <View style={styles.twoColRow}>
             <View style={styles.halfCol}>
-              {renderInput('city', 'शहर', 'उदा. वाराणसी')}
+              {renderInput('city', isHi ? 'शहर' : 'City', isHi ? 'उदा. वाराणसी' : 'e.g. Varanasi')}
             </View>
             <View style={styles.halfCol}>
-              {renderInput('state', 'राज्य', 'उदा. उत्तर प्रदेश')}
+              {renderInput('state', isHi ? 'राज्य' : 'State', isHi ? 'उदा. उत्तर प्रदेश' : 'e.g. Uttar Pradesh')}
             </View>
           </View>
 
-          {renderInput('address', 'पूरा पता', 'मकान नं, गली, क्षेत्र...', { multiline: true })}
+          {renderInput(
+            'address',
+            isHi ? 'पूरा पता' : 'Full Address',
+            isHi ? 'मकान नं, गली, क्षेत्र...' : 'House No, Street, Area...',
+            { multiline: true }
+          )}
         </View>
 
-        {/* Section 4: महत्वपूर्ण तिथियाँ (Important Dates) */}
+        {/* Section 4: Important Dates */}
         <View style={styles.formCard}>
           <View style={styles.cardHeaderRow}>
             <View style={styles.sectionIconBg}>
               <Icon name="calendar" size={13} color={PRIMARY_MAROON} />
             </View>
-            <Text style={styles.cardHeaderTitle}>महत्वपूर्ण तिथियाँ</Text>
+            <Text style={styles.cardHeaderTitle}>
+              {isHi ? 'महत्वपूर्ण तिथियाँ' : 'Important Dates'}
+            </Text>
           </View>
 
           <View style={styles.twoColRow}>
             <View style={styles.halfCol}>
-              {renderDatePicker('birthday', 'जन्मदिन')}
+              {renderDatePicker('birthday', isHi ? 'जन्मदिन' : 'Birthday')}
             </View>
             <View style={styles.halfCol}>
-              {renderDatePicker('anniversary', 'वर्षगांठ')}
+              {renderDatePicker('anniversary', isHi ? 'वर्षगांठ' : 'Anniversary')}
             </View>
           </View>
 
-          {renderInput('yearlyProgramName', 'वार्षिक कार्यक्रम का नाम', 'उदा. वार्षिक श्राद्ध / सत्यनारायण')}
-          {renderDatePicker('yearlyProgramDate', 'वार्षिक कार्यक्रम की तिथि')}
+          {renderInput(
+            'yearlyProgramName',
+            isHi ? 'वार्षिक कार्यक्रम का नाम' : 'Yearly Program Name',
+            isHi ? 'उदा. वार्षिक श्राद्ध / सत्यनारायण' : 'e.g. Annual Shraddh / Satyanarayan'
+          )}
+          {renderDatePicker('yearlyProgramDate', isHi ? 'वार्षिक कार्यक्रम की तिथि' : 'Yearly Program Date')}
         </View>
 
         <View style={{ height: 30 }} />
@@ -405,7 +462,7 @@ const YajmanFormScreen = () => {
           onPress={() => navigation.goBack()}
           disabled={isSubmitting}
         >
-          <Text style={styles.cancelBtnText}>रद्द करें</Text>
+          <Text style={styles.cancelBtnText}>{isHi ? 'रद्द करें' : 'Cancel'}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -418,26 +475,23 @@ const YajmanFormScreen = () => {
             <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
             <Text style={styles.saveBtnText}>
-              {isEditing ? 'बदलाव सहेजें' : 'यजमान सहेजें'}
+              {isEditing
+                ? isHi ? 'बदलाव सहेजें' : 'Save Changes'
+                : isHi ? 'यजमान सहेजें' : 'Save Yajman'}
             </Text>
           )}
         </TouchableOpacity>
       </View>
 
-      {/* Date Picker Modal */}
-      <DatePicker
-        modal
-        open={datePickerConfig.open}
-        theme={isDark ? 'dark' : 'light'}
+      {/* Calendar Date Modal */}
+      <CalendarDateModal
+        visible={datePickerConfig.open}
         date={
           datePickerConfig.field && dates[datePickerConfig.field]
             ? dates[datePickerConfig.field]!
             : new Date()
         }
-        mode="date"
-        title="तिथि चुनें"
-        confirmText="स्वीकार करें"
-        cancelText="रद्द करें"
+        title={isHi ? 'तिथि चुनें' : 'Select Date'}
         onConfirm={date => {
           if (datePickerConfig.field) {
             setDates(prev => ({ ...prev, [datePickerConfig.field!]: date }));

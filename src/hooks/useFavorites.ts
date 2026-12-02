@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 
 const FAVORITES_KEY = 'user_favorites';
 
@@ -36,7 +36,7 @@ export const useFavorites = () => {
       // Automatic Backup Strategy: Trigger a background sync here
       syncSettingsWithServer(updatedFavs);
     } catch (error) {
-      Toast.show({ type: 'error', text1: 'Error saving favorite' });
+      AppNotify.show({ type: 'error', text1: 'Error saving favorite' });
     }
   };
 

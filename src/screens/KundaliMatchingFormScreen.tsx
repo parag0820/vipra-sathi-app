@@ -15,7 +15,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Feather as Icon } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
@@ -47,6 +49,8 @@ const KundaliMatchingFormScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
   const { isDark } = useTheme();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
 
   const [brideDetails, setBrideDetails] = useState({
     name: '',
@@ -72,10 +76,24 @@ const KundaliMatchingFormScreen: React.FC = () => {
     field: 'dob' | 'tob';
   } | null>(null);
 
+  const demoBride = {
+    name: isHi ? 'अनन्या शर्मा' : 'Ananya Sharma',
+    dob: '12/05/1998',
+    tob: '08:30 AM',
+    place: isHi ? 'वाराणसी, उत्तर प्रदेश, भारत' : 'Varanasi, Uttar Pradesh, India',
+  };
+
+  const demoGroom = {
+    name: isHi ? 'आदित्य मिश्रा' : 'Aditya Mishra',
+    dob: '18/01/1996',
+    tob: '06:45 AM',
+    place: isHi ? 'प्रयागराज, उत्तर प्रदेश, भारत' : 'Prayagraj, Uttar Pradesh, India',
+  };
+
   // Prefill demo data matching the details screen reference
   const handleFillDemo = () => {
-    setBrideDetails(DEMO_BRIDE);
-    setGroomDetails(DEMO_GROOM);
+    setBrideDetails(demoBride);
+    setGroomDetails(demoGroom);
   };
 
   const handleReset = () => {
@@ -109,8 +127,8 @@ const KundaliMatchingFormScreen: React.FC = () => {
 
   const handleNavigateMatch = () => {
     navigation.navigate('KundaliMatchingResult', {
-      brideDetails: brideDetails.name.trim() ? brideDetails : DEMO_BRIDE,
-      groomDetails: groomDetails.name.trim() ? groomDetails : DEMO_GROOM,
+      brideDetails: brideDetails.name.trim() ? brideDetails : demoBride,
+      groomDetails: groomDetails.name.trim() ? groomDetails : demoGroom,
     });
   };
 
@@ -136,11 +154,15 @@ const KundaliMatchingFormScreen: React.FC = () => {
             activeOpacity={0.7}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Icon name="chevron-left" size={26} color={PRIMARY_MAROON} />
+            <Icon name="chevron-left" size={24} color={PRIMARY_MAROON} />
           </TouchableOpacity>
           <View style={styles.headerTextGroup}>
-            <Text style={styles.headerTitle}>कुंडली मिलान</Text>
-            <Text style={styles.headerSubtitle}>जन्म विवरण दर्ज करें • वर एवं वधू</Text>
+            <Text style={styles.headerTitle}>
+              {isHi ? 'कुंडली मिलान' : 'Kundali Matching'}
+            </Text>
+            <Text style={styles.headerSubtitle}>
+              {isHi ? 'जन्म विवरण दर्ज करें • वर एवं वधू' : 'Enter birth details • Bride & Groom'}
+            </Text>
           </View>
         </View>
 
@@ -156,7 +178,9 @@ const KundaliMatchingFormScreen: React.FC = () => {
             style={styles.demoIcon}
           />
           <Text style={styles.demoBtnText}>
-            {isFormFilled ? 'रीसेट करें' : 'नमूना भरें'}
+            {isFormFilled
+              ? isHi ? 'रीसेट करें' : 'Reset'
+              : isHi ? 'नमूना भरें' : 'Fill Demo'}
           </Text>
         </TouchableOpacity>
       </View>
@@ -167,13 +191,15 @@ const KundaliMatchingFormScreen: React.FC = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Stepper Indicator (Matching details screen, Step 1 active) */}
+        {/* Stepper Indicator */}
         <View style={styles.stepperContainer}>
           <View style={styles.stepItem}>
             <View style={styles.stepCircleActive}>
               <Text style={styles.stepNumberActive}>1</Text>
             </View>
-            <Text style={styles.stepLabelActive}>जन्म विवरण</Text>
+            <Text style={styles.stepLabelActive}>
+              {isHi ? 'जन्म विवरण' : 'Birth Details'}
+            </Text>
           </View>
 
           <View style={styles.stepDividerLine} />
@@ -182,7 +208,9 @@ const KundaliMatchingFormScreen: React.FC = () => {
             <View style={styles.stepCircleInactive}>
               <Text style={styles.stepNumberInactive}>2</Text>
             </View>
-            <Text style={styles.stepLabelInactive}>मिलान परिणाम</Text>
+            <Text style={styles.stepLabelInactive}>
+              {isHi ? 'मिलान परिणाम' : 'Match Result'}
+            </Text>
           </View>
         </View>
 
@@ -195,7 +223,9 @@ const KundaliMatchingFormScreen: React.FC = () => {
           >
             <View style={styles.savedTitleRow}>
               <Icon name="bookmark" size={14} color={PRIMARY_MAROON} style={{ marginRight: 6 }} />
-              <Text style={styles.savedTitleText}>सहेजी गई कुंडली से त्वरित भरें</Text>
+              <Text style={styles.savedTitleText}>
+                {isHi ? 'सहेजी गई कुंडली से त्वरित भरें' : 'Quick Fill from Saved Kundali'}
+              </Text>
             </View>
             <Icon
               name={showSavedList ? 'chevron-up' : 'chevron-down'}
@@ -219,7 +249,7 @@ const KundaliMatchingFormScreen: React.FC = () => {
                 >
                   <View style={[styles.savedGenderBadge, { backgroundColor: item.gender === 'female' ? '#FEE2E2' : '#E0E7FF' }]}>
                     <Text style={[styles.savedGenderText, { color: item.gender === 'female' ? '#DC2626' : '#2563EB' }]}>
-                      {item.gender === 'female' ? 'वधू' : 'वर'}
+                      {item.gender === 'female' ? (isHi ? 'वधू' : 'Bride') : (isHi ? 'वर' : 'Groom')}
                     </Text>
                   </View>
                   <Text style={[styles.savedProfileName, { color: isDark ? '#F8E6CE' : DARK_TEXT }]} numberOfLines={1}>
@@ -234,30 +264,32 @@ const KundaliMatchingFormScreen: React.FC = () => {
           )}
         </View>
 
-        {/* CARD 1: वधू का विवरण (Bride Details) */}
+        {/* CARD 1: Bride Details */}
         <View style={[styles.formCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
-          {/* Header Row with Avatar */}
           <View style={styles.cardHeaderRow}>
             <Image
               source={require('../assets/images/bride_avatar.jpg')}
               style={styles.cardAvatar}
             />
             <View style={styles.cardHeaderTextWrap}>
-              <Text style={styles.cardTitle}>वधू का विवरण (Bride Details)</Text>
-              <Text style={styles.cardSubtitle}>कन्या का नाम, जन्म तिथि, समय व स्थान</Text>
+              <Text style={styles.cardTitle}>
+                {isHi ? 'वधू का विवरण (Bride Details)' : 'Bride Details'}
+              </Text>
+              <Text style={styles.cardSubtitle}>
+                {isHi ? 'कन्या का नाम, जन्म तिथि, समय व स्थान' : 'Bride name, birth date, time & place'}
+              </Text>
             </View>
           </View>
 
-          {/* Full Name */}
           <View style={styles.inputGroup}>
             <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-              पूरा नाम <Text style={styles.requiredStar}>*</Text>
+              {isHi ? 'पूरा नाम' : 'Full Name'} <Text style={styles.requiredStar}>*</Text>
             </Text>
             <View style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}>
               <Icon name="user" size={14} color={PRIMARY_MAROON} style={styles.inputIcon} />
               <TextInput
                 style={[styles.textInput, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
-                placeholder="जैसे: अनन्या शर्मा"
+                placeholder={isHi ? 'जैसे: अनन्या शर्मा' : 'e.g. Ananya Sharma'}
                 placeholderTextColor={MUTED_TEXT}
                 value={brideDetails.name}
                 onChangeText={(text) => setBrideDetails({ ...brideDetails, name: text })}
@@ -265,12 +297,10 @@ const KundaliMatchingFormScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Responsive Row: DOB & TOB */}
           <View style={styles.rowInputs}>
-            {/* DOB */}
             <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
               <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                जन्म तिथि <Text style={styles.requiredStar}>*</Text>
+                {isHi ? 'जन्म तिथि' : 'Date of Birth'} <Text style={styles.requiredStar}>*</Text>
               </Text>
               <TouchableOpacity
                 style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}
@@ -290,10 +320,9 @@ const KundaliMatchingFormScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            {/* TOB */}
             <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
               <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                जन्म समय <Text style={styles.requiredStar}>*</Text>
+                {isHi ? 'जन्म समय' : 'Time of Birth'} <Text style={styles.requiredStar}>*</Text>
               </Text>
               <TouchableOpacity
                 style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}
@@ -308,22 +337,21 @@ const KundaliMatchingFormScreen: React.FC = () => {
                   ]}
                   numberOfLines={1}
                 >
-                  {brideDetails.tob || 'HH:MM AM/PM'}
+                  {brideDetails.tob || 'HH:MM'}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Place of Birth */}
           <View style={[styles.inputGroup, { marginBottom: 2 }]}>
             <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-              जन्म स्थान (शहर, राज्य) <Text style={styles.requiredStar}>*</Text>
+              {isHi ? 'जन्म स्थान (शहर, राज्य)' : 'Birth Place (City, State)'} <Text style={styles.requiredStar}>*</Text>
             </Text>
             <View style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}>
               <Icon name="map-pin" size={14} color={PRIMARY_MAROON} style={styles.inputIcon} />
               <TextInput
                 style={[styles.textInput, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
-                placeholder="जैसे: वाराणसी, उत्तर प्रदेश"
+                placeholder={isHi ? 'जैसे: वाराणसी, उत्तर प्रदेश' : 'e.g. Varanasi, Uttar Pradesh'}
                 placeholderTextColor={MUTED_TEXT}
                 value={brideDetails.place}
                 onChangeText={(text) => setBrideDetails({ ...brideDetails, place: text })}
@@ -332,30 +360,32 @@ const KundaliMatchingFormScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* CARD 2: वर का विवरण (Groom Details) */}
+        {/* CARD 2: Groom Details */}
         <View style={[styles.formCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}>
-          {/* Header Row with Avatar */}
           <View style={styles.cardHeaderRow}>
             <Image
               source={require('../assets/images/groom_avatar.jpg')}
               style={styles.cardAvatar}
             />
             <View style={styles.cardHeaderTextWrap}>
-              <Text style={styles.cardTitle}>वर का विवरण (Groom Details)</Text>
-              <Text style={styles.cardSubtitle}>वर का नाम, जन्म तिथि, समय व स्थान</Text>
+              <Text style={styles.cardTitle}>
+                {isHi ? 'वर का विवरण (Groom Details)' : 'Groom Details'}
+              </Text>
+              <Text style={styles.cardSubtitle}>
+                {isHi ? 'वर का नाम, जन्म तिथि, समय व स्थान' : 'Groom name, birth date, time & place'}
+              </Text>
             </View>
           </View>
 
-          {/* Full Name */}
           <View style={styles.inputGroup}>
             <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-              पूरा नाम <Text style={styles.requiredStar}>*</Text>
+              {isHi ? 'पूरा नाम' : 'Full Name'} <Text style={styles.requiredStar}>*</Text>
             </Text>
             <View style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}>
               <Icon name="user" size={14} color={PRIMARY_MAROON} style={styles.inputIcon} />
               <TextInput
                 style={[styles.textInput, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
-                placeholder="जैसे: आदित्य मिश्रा"
+                placeholder={isHi ? 'जैसे: आदित्य मिश्रा' : 'e.g. Aditya Mishra'}
                 placeholderTextColor={MUTED_TEXT}
                 value={groomDetails.name}
                 onChangeText={(text) => setGroomDetails({ ...groomDetails, name: text })}
@@ -363,12 +393,10 @@ const KundaliMatchingFormScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Responsive Row: DOB & TOB */}
           <View style={styles.rowInputs}>
-            {/* DOB */}
             <View style={[styles.inputGroup, { flex: 1, marginRight: 6 }]}>
               <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                जन्म तिथि <Text style={styles.requiredStar}>*</Text>
+                {isHi ? 'जन्म तिथि' : 'Date of Birth'} <Text style={styles.requiredStar}>*</Text>
               </Text>
               <TouchableOpacity
                 style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}
@@ -388,10 +416,9 @@ const KundaliMatchingFormScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
 
-            {/* TOB */}
             <View style={[styles.inputGroup, { flex: 1, marginLeft: 6 }]}>
               <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                जन्म समय <Text style={styles.requiredStar}>*</Text>
+                {isHi ? 'जन्म समय' : 'Time of Birth'} <Text style={styles.requiredStar}>*</Text>
               </Text>
               <TouchableOpacity
                 style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}
@@ -406,22 +433,21 @@ const KundaliMatchingFormScreen: React.FC = () => {
                   ]}
                   numberOfLines={1}
                 >
-                  {groomDetails.tob || 'HH:MM AM/PM'}
+                  {groomDetails.tob || 'HH:MM'}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Place of Birth */}
           <View style={[styles.inputGroup, { marginBottom: 2 }]}>
             <Text style={[styles.inputLabel, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-              जन्म स्थान (शहर, राज्य) <Text style={styles.requiredStar}>*</Text>
+              {isHi ? 'जन्म स्थान (शहर, राज्य)' : 'Birth Place (City, State)'} <Text style={styles.requiredStar}>*</Text>
             </Text>
             <View style={[styles.inputBox, { backgroundColor: isDark ? '#262626' : INPUT_BG }]}>
               <Icon name="map-pin" size={14} color={PRIMARY_MAROON} style={styles.inputIcon} />
               <TextInput
                 style={[styles.textInput, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
-                placeholder="जैसे: प्रयागराज, उत्तर प्रदेश"
+                placeholder={isHi ? 'जैसे: प्रयागराज, उत्तर प्रदेश' : 'e.g. Prayagraj, Uttar Pradesh'}
                 placeholderTextColor={MUTED_TEXT}
                 value={groomDetails.place}
                 onChangeText={(text) => setGroomDetails({ ...groomDetails, place: text })}
@@ -434,7 +460,9 @@ const KundaliMatchingFormScreen: React.FC = () => {
         <View style={styles.infoNoteBox}>
           <Icon name="info" size={14} color={PRIMARY_MAROON} style={{ marginRight: 6 }} />
           <Text style={styles.infoNoteText}>
-            सटीक जन्म समय व स्थान दर्ज करने से अष्टकूट, मांगलिक दोष एवं ग्रह स्थिति का विश्लेषण पूर्णतः शुद्ध होता है।
+            {isHi
+              ? 'सटीक जन्म समय व स्थान दर्ज करने से अष्टकूट, मांगलिक दोष एवं ग्रह स्थिति का विश्लेषण पूर्णतः शुद्ध होता है।'
+              : 'Entering accurate birth time and place ensures precise AshtaKoota, Manglik Dosha, and planetary analysis.'}
           </Text>
         </View>
       </ScrollView>
@@ -446,34 +474,49 @@ const KundaliMatchingFormScreen: React.FC = () => {
           onPress={handleNavigateMatch}
           activeOpacity={0.85}
         >
-          <Text style={styles.submitBtnText}>कुंडली मिलान परिणाम देखें</Text>
+          <Text style={styles.submitBtnText}>
+            {isHi ? 'कुंडली मिलान परिणाम देखें' : 'View Kundali Match Result'}
+          </Text>
           <Icon name="arrow-right" size={16} color="#FFFFFF" style={styles.submitBtnIcon} />
         </TouchableOpacity>
       </View>
 
-      {/* Reusable Date / Time Modal Picker */}
-      <DatePicker
-        modal
-        open={pickerVisible}
-        theme={isDark ? 'dark' : 'light'}
-        date={new Date()}
-        mode={pickerMode}
+      {/* Calendar Date Modal */}
+      <CalendarDateModal
+        visible={pickerVisible && pickerMode === 'date'}
         onConfirm={(date) => {
           setPickerVisible(false);
-          let formattedValue = '';
-          if (pickerMode === 'date') {
-            const day = String(date.getDate()).padStart(2, '0');
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const year = date.getFullYear();
-            formattedValue = `${day}/${month}/${year}`;
-          } else {
-            let hours = date.getHours();
-            const ampm = hours >= 12 ? 'PM' : 'AM';
-            hours = hours % 12;
-            hours = hours ? hours : 12;
-            const minutes = String(date.getMinutes()).padStart(2, '0');
-            formattedValue = `${String(hours).padStart(2, '0')}:${minutes} ${ampm}`;
+          const day = String(date.getDate()).padStart(2, '0');
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const year = date.getFullYear();
+          const formattedValue = `${day}/${month}/${year}`;
+
+          if (currentPickerField) {
+            const { person, field } = currentPickerField;
+            if (person === 'bride') {
+              setBrideDetails((prev) => ({ ...prev, [field]: formattedValue }));
+            } else {
+              setGroomDetails((prev) => ({ ...prev, [field]: formattedValue }));
+            }
           }
+        }}
+        onCancel={() => setPickerVisible(false)}
+      />
+
+      {/* 24-Hour Time Modal Picker */}
+      <DatePicker
+        modal
+        open={pickerVisible && pickerMode === 'time'}
+        theme={isDark ? 'dark' : 'light'}
+        date={new Date()}
+        mode="time"
+        locale="en_GB"
+        is24hourSource="locale"
+        onConfirm={(date) => {
+          setPickerVisible(false);
+          const hours = String(date.getHours()).padStart(2, '0');
+          const minutes = String(date.getMinutes()).padStart(2, '0');
+          const formattedValue = `${hours}:${minutes}`;
 
           if (currentPickerField) {
             const { person, field } = currentPickerField;

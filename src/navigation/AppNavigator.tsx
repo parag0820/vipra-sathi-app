@@ -16,7 +16,6 @@ import HomeScreen from '../screens/HomeScreen';
 import CalendarScreen from '../screens/CalendarScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import PersonalBrandingScreen from '../screens/PersonalBrandingScreen';
-import SettingsScreen from '../screens/SettingsScreen';
 import LibraryHubScreen from '../screens/LibraryHubScreen';
 import PoojaLibraryScreen from '../screens/PoojaLibraryScreen';
 import PoojaDetailScreen from '../screens/PoojaDetailScreen';
@@ -29,6 +28,8 @@ import PanchangScreen from '../screens/PanchangScreen';
 import MuhurtScreen from '../screens/MuhurtScreen';
 import SamagriScreen from '../screens/SamagriScreen';
 import HawanScreen from '../screens/HawanScreen';
+import HawanDetailScreen from '../screens/HawanDetailScreen';
+import type { HawanContentItem } from '../types/hawan';
 import StotramLibraryScreen from '../screens/StotramLibraryScreen';
 import StotramDetailScreen from '../screens/StotramDetailScreen';
 import AartiLibraryScreen from '../screens/AartiLibraryScreen';
@@ -85,6 +86,7 @@ export type RootStackParamList = {
   Muhurt: undefined;
   Samagri: undefined;
   Hawan: undefined;
+  HawanDetail: { contentId: string; contentItem?: HawanContentItem };
   StotramLibrary: undefined;
   StotramDetail: { stotramId: string };
   AartiLibrary: undefined;
@@ -98,7 +100,6 @@ export type RootStackParamList = {
   Notifications: undefined;
   Profile: undefined;
   PersonalBranding: undefined;
-  Settings: undefined;
   YajmanList: undefined;
   YajmanForm: { yajman?: Yajman }; // Optional for edit mode
   YajmanDetail: { yajman: Yajman };
@@ -235,6 +236,11 @@ const AppNavigator = () => {
           <Stack.Screen name="Muhurt" component={MuhurtScreen} />
           <Stack.Screen name="Samagri" component={SamagriScreen} />
           <Stack.Screen name="Hawan" component={HawanScreen} />
+          <Stack.Screen
+            name="HawanDetail"
+            component={HawanDetailScreen}
+            options={{ presentation: 'card' }}
+          />
           <Stack.Screen name="StotramLibrary" component={StotramLibraryScreen} />
           <Stack.Screen name="StotramDetail" component={StotramDetailScreen} options={{ presentation: 'card' }} />
           <Stack.Screen name="AartiLibrary" component={AartiLibraryScreen} />
@@ -248,7 +254,6 @@ const AppNavigator = () => {
           <Stack.Screen name="PostDetail" component={PostDetailScreen} />
           <Stack.Screen name="Profile" component={ProfileScreen} />
           <Stack.Screen name="PersonalBranding" component={PersonalBrandingScreen} />
-          <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="YajmanList" component={YajmanListScreen} />
           <Stack.Screen name="YajmanForm" component={YajmanFormScreen} options={{ presentation: 'modal' }} />
           <Stack.Screen name="YajmanDetail" component={YajmanDetailScreen} />

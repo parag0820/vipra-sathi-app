@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Yajman, YajmanCategory } from '../types/yajman';
 import { yajmanApi, YajmanApiPayload } from '../api/yajman';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { useAuth } from '../context/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getValidUserId, isValidMongoId } from '../utils/objectId';
@@ -103,7 +103,7 @@ export const useYajmans = () => {
       payload.userId = resolvedUserId;
       const response = await yajmanApi.create(payload);
       
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'Success',
         text2: 'Yajman entry created successfully',
@@ -122,7 +122,7 @@ export const useYajmans = () => {
       const payload = mapYajmanToApi(yajmanData);
       await yajmanApi.update(id, payload);
       
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'Success',
         text2: 'Yajman entry updated successfully',
@@ -138,7 +138,7 @@ export const useYajmans = () => {
   const deleteYajman = async (id: string) => {
     try {
       await yajmanApi.delete(id);
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'Deleted',
         text2: 'Yajman removed',

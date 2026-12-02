@@ -1,47 +1,47 @@
 export const lightColors = {
-  primary: '#800000',
-  primaryDark: '#8C3514',
-  darkHeader: '#7A2E10',
-  secondary: '#E8A87C',
+  primary: '#8B1D1D',
+  primaryDark: '#6E1414',
+  darkHeader: '#8B1D1D',
+  secondary: '#FFF0ED',
   accent: '#16A34A',
   success: '#16A34A',
-  background: '#fcefdfff',
-  surface: '#f8e8cdff',
-  text: '#1E293B',
-  textLight: '#6B7280',
+  background: '#FDFBF8',
+  surface: '#FFFFFF',
+  text: '#1C1917',
+  textLight: '#78716C',
   error: '#DC2626',
-  border: '#F3D899',
-  inputBg: '#FFF5E4',
+  border: '#EFECE8',
+  inputBg: '#FAF7F3',
   notch: '#FFFFFF',
-  aajkaBg: '#FFF0E6',
+  aajkaBg: '#FFF0ED',
   earning: '#16A34A',
   expense: '#DC2626',
   dropdownBg: '#FFFFFF',
-  dropdownBorder: '#E5D5C8',
-  dropdownItemHover: '#FFF0E6',
+  dropdownBorder: '#EFECE8',
+  dropdownItemHover: '#FFF0ED',
 };
 
 export const darkColors = {
-  primary: '#800000',      // Keep header maroon
+  primary: '#8B1D1D',
   primaryDark: '#5C0000',
-  darkHeader: '#800000',
-  secondary: '#FCE596',    // Bright gold for accents
-  accent: '#E8A87C',
+  darkHeader: '#8B1D1D',
+  secondary: '#2B1B1B',
+  accent: '#FCA5A5',
   success: '#22C55E',
-  background: '#121212',   // Deep dark
-  surface: '#1E1E1E',      // Slightly lighter for cards
-  text: '#F8E6CE',         // Warm off-white
-  textLight: '#A1A1AA',    // Muted light gray
+  background: '#121212',
+  surface: '#1E1E1E',
+  text: '#F3F4F6',
+  textLight: '#9CA3AF',
   error: '#EF4444',
-  border: '#2A2A2A',
-  inputBg: '#2A2A2A',
+  border: '#2D2D2D',
+  inputBg: '#252525',
   notch: '#121212',
   earning: '#22C55E',
   expense: '#EF4444',
   dropdownBg: '#1E1E1E',
-  dropdownBorder: '#2A2A2A',
-  dropdownItemHover: '#2A2A2A',
-  aajkaBg: '#2A1A1A',      // Warm dark red-brown for highlights
+  dropdownBorder: '#2D2D2D',
+  dropdownItemHover: '#2B1B1B',
+  aajkaBg: '#2B1B1B',
 };
 
 export const colors = lightColors;

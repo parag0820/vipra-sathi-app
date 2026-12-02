@@ -51,19 +51,23 @@ const NotificationsScreen = () => {
     );
   };
 
+  const handleDismissNotification = (id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
   const formatRelativeTime = (isoDate: string) => {
     const diffMs = Date.now() - new Date(isoDate).getTime();
     const diffMins = Math.max(1, Math.floor(diffMs / 60000));
     if (diffMins < 60) {
-      return isHi ? `${diffMins} मिनट पहले` : `${diffMins}m ago`;
+      return isHi ? `${diffMins} मि.` : `${diffMins}m`;
     }
     const diffHours = Math.floor(diffMins / 60);
     if (diffHours < 24) {
-      return isHi ? `${diffHours} घंटे पहले` : `${diffHours}h ago`;
+      return isHi ? `${diffHours} घं.` : `${diffHours}h`;
     }
     const diffDays = Math.floor(diffHours / 24);
     if (diffDays < 7) {
-      return isHi ? `${diffDays} दिन पहले` : `${diffDays}d ago`;
+      return isHi ? `${diffDays} दि.` : `${diffDays}d`;
     }
     return new Date(isoDate).toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', {
       day: 'numeric',
@@ -78,7 +82,7 @@ const NotificationsScreen = () => {
           icon: 'star' as const,
           color: isDark ? '#FBBF24' : '#B45309',
           bg: isDark ? '#2D2312' : '#FEF3C7',
-          label: isHi ? 'पर्व / त्यौहार' : 'Festival',
+          label: isHi ? 'पर्व' : 'Festival',
         };
       case 'panchang':
         return {
@@ -92,14 +96,14 @@ const NotificationsScreen = () => {
           icon: 'award' as const,
           color: isDark ? '#F87171' : '#B91C1C',
           bg: isDark ? '#2E1616' : '#FEE2E2',
-          label: isHi ? 'सदस्यता' : 'Plan',
+          label: isHi ? 'प्लान' : 'Plan',
         };
       case 'community':
         return {
           icon: 'message-circle' as const,
           color: isDark ? '#34D399' : '#047857',
           bg: isDark ? '#122920' : '#ECFDF5',
-          label: isHi ? 'समुदाय' : 'Community',
+          label: isHi ? 'समुदाय' : 'Social',
         };
       case 'update':
       default:
@@ -112,85 +116,137 @@ const NotificationsScreen = () => {
     }
   };
 
-  // Theme tokens matching the flat Maroon/White system
+  // Flat Maroon/White theme tokens (Zero elevation/shadows)
   const screenBg = isDark ? '#121212' : '#FDFBF8';
   const headerBg = isDark ? '#161616' : '#FFFFFF';
-  const cardBg = isDark ? '#1E1E1E' : '#FFFFFF';
-  const unreadCardBg = isDark ? '#241717' : '#FFF8F6';
+  const tableHeaderBg = isDark ? '#252525' : '#FAF5EE';
+  const rowBg = isDark ? '#1E1E1E' : '#FFFFFF';
+  const unreadRowBg = isDark ? '#241818' : '#FFF8F6';
   const accentColor = isDark ? '#FCA5A5' : PRIMARY_MAROON;
   const borderCol = isDark ? '#2D2D2D' : '#EFECE8';
   const dividerCol = isDark ? '#262626' : '#F3EFEA';
-  const textPrimary = isDark ? '#F8E6CE' : '#1F2937';
-  const textMuted = isDark ? '#9CA3AF' : '#6B7280';
+  const textPrimary = isDark ? '#F3F4F6' : '#1C1917';
+  const textMuted = isDark ? '#9CA3AF' : '#78716C';
 
-  const renderNotification = ({ item }: { item: NotificationItem }) => {
+  const renderTableHeader = () => {
+    if (filteredNotifications.length === 0) return null;
+    return (
+      <View
+        style={[
+          styles.tableHeaderRow,
+          { backgroundColor: tableHeaderBg, borderColor: borderCol },
+        ]}
+      >
+        <Text style={[styles.thCell, styles.colStatus, { color: textMuted }]}>#</Text>
+        <Text style={[styles.thCell, styles.colDetails, { color: textMuted }]}>
+          {isHi ? 'सूचना एवं विवरण' : 'Notification'}
+        </Text>
+        <Text style={[styles.thCell, styles.colType, { color: textMuted }]}>
+          {isHi ? 'श्रेणी' : 'Type'}
+        </Text>
+        <Text style={[styles.thCell, styles.colTime, { color: textMuted }]}>
+          {isHi ? 'समय' : 'Time'}
+        </Text>
+        <View style={styles.colAction} />
+      </View>
+    );
+  };
+
+  const renderNotificationRow = ({
+    item,
+    index,
+  }: {
+    item: NotificationItem;
+    index: number;
+  }) => {
     const meta = getNotificationMeta(item.type);
     const itemTitle = t(`notifications.${item.id}_title`, item.title);
     const itemMessage = t(`notifications.${item.id}_message`, item.message);
     const isUnread = !item.isRead;
+    const isLast = index === filteredNotifications.length - 1;
 
     return (
       <TouchableOpacity
-        activeOpacity={0.78}
+        activeOpacity={0.75}
         onPress={() => handleNotificationPress(item.id)}
         style={[
-          styles.itemRow,
+          styles.tableRow,
           {
-            backgroundColor: isUnread ? unreadCardBg : cardBg,
-            borderColor: isUnread ? (isDark ? '#4A2525' : '#F2D8D5') : borderCol,
+            backgroundColor: isUnread ? unreadRowBg : rowBg,
+            borderColor: borderCol,
+            borderBottomWidth: isLast ? 1 : 0,
+            borderBottomLeftRadius: isLast ? 10 : 0,
+            borderBottomRightRadius: isLast ? 10 : 0,
           },
         ]}
       >
-        {isUnread && (
-          <View style={[styles.unreadBar, { backgroundColor: accentColor }]} />
-        )}
-
-        <View style={[styles.iconBox, { backgroundColor: meta.bg }]}>
-          <Icon name={meta.icon} size={18} color={meta.color} />
+        {/* Col 1: Index + Unread Dot */}
+        <View style={[styles.colStatus, styles.statusCell]}>
+          {isUnread ? (
+            <View style={[styles.unreadDot, { backgroundColor: accentColor }]} />
+          ) : (
+            <Text style={[styles.rowIndexText, { color: textMuted }]}>
+              {index + 1}
+            </Text>
+          )}
         </View>
 
-        <View style={styles.itemBody}>
-          <View style={styles.metaTopRow}>
-            <View
+        {/* Col 2: Icon + Title + Message */}
+        <View style={[styles.colDetails, styles.detailsCell]}>
+          <View style={styles.titleLine}>
+            <View style={[styles.miniIconBox, { backgroundColor: meta.bg }]}>
+              <Icon name={meta.icon} size={11} color={meta.color} />
+            </View>
+            <Text
               style={[
-                styles.categoryTag,
+                styles.itemTitle,
                 {
-                  backgroundColor: isDark ? '#252525' : '#FAF7F3',
-                  borderColor: borderCol,
+                  color: textPrimary,
+                  fontWeight: isUnread ? '700' : '600',
                 },
               ]}
+              numberOfLines={1}
             >
-              <Text style={[styles.categoryTagText, { color: meta.color }]}>
-                {meta.label}
-              </Text>
-            </View>
-            <View style={styles.timeWrap}>
-              <Text style={[styles.timeText, { color: textMuted }]}>
-                {formatRelativeTime(item.createdAt)}
-              </Text>
-              {isUnread && (
-                <View style={[styles.unreadDot, { backgroundColor: accentColor }]} />
-              )}
-            </View>
+              {itemTitle}
+            </Text>
           </View>
-
-          <Text
-            style={[
-              styles.itemTitle,
-              {
-                color: textPrimary,
-                fontWeight: isUnread ? '800' : '600',
-              },
-            ]}
-            numberOfLines={2}
-          >
-            {itemTitle}
-          </Text>
-
-          <Text style={[styles.itemMessage, { color: textMuted }]}>
+          <Text style={[styles.itemMessage, { color: textMuted }]} numberOfLines={2}>
             {itemMessage}
           </Text>
         </View>
+
+        {/* Col 3: Category Tag */}
+        <View style={[styles.colType, styles.centerCell]}>
+          <View
+            style={[
+              styles.categoryTag,
+              {
+                backgroundColor: meta.bg,
+                borderColor: borderCol,
+              },
+            ]}
+          >
+            <Text style={[styles.categoryTagText, { color: meta.color }]} numberOfLines={1}>
+              {meta.label}
+            </Text>
+          </View>
+        </View>
+
+        {/* Col 4: Relative Time */}
+        <View style={[styles.colTime, styles.centerCell]}>
+          <Text style={[styles.timeText, { color: isUnread ? accentColor : textMuted }]}>
+            {formatRelativeTime(item.createdAt)}
+          </Text>
+        </View>
+
+        {/* Col 5: Dismiss */}
+        <TouchableOpacity
+          onPress={() => handleDismissNotification(item.id)}
+          hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+          style={[styles.colAction, styles.centerCell]}
+        >
+          <Icon name="x" size={14} color={textMuted} />
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -208,7 +264,7 @@ const NotificationsScreen = () => {
           styles.header,
           {
             backgroundColor: headerBg,
-            paddingTop: Math.max(insets.top, 12) + 6,
+            paddingTop: Math.max(insets.top, 12) + 4,
             borderBottomColor: dividerCol,
           },
         ]}
@@ -264,13 +320,13 @@ const NotificationsScreen = () => {
           >
             <Icon name="check-circle" size={13} color={accentColor} />
             <Text style={[styles.markAllText, { color: accentColor }]}>
-              {t('notifications.mark_all_read', isHi ? 'सभी पढ़ें' : 'Mark all')}
+              {isHi ? 'सभी पढ़ें' : 'Mark all read'}
             </Text>
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Panchang-style Underline Filter Tabs */}
+      {/* Full-Width Underline Filter Tabs */}
       <View
         style={[
           styles.tabBar,
@@ -313,11 +369,15 @@ const NotificationsScreen = () => {
         })}
       </View>
 
-      {/* Notification Feed */}
+      {/* Table-Format Notification List */}
       <FlatList
         data={filteredNotifications}
         keyExtractor={(item) => item.id}
-        renderItem={renderNotification}
+        ListHeaderComponent={renderTableHeader}
+        renderItem={renderNotificationRow}
+        ItemSeparatorComponent={() => (
+          <View style={[styles.rowSeparator, { backgroundColor: dividerCol }]} />
+        )}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.listContent,
@@ -327,7 +387,7 @@ const NotificationsScreen = () => {
           <View
             style={[
               styles.emptyCard,
-              { backgroundColor: cardBg, borderColor: borderCol },
+              { backgroundColor: rowBg, borderColor: borderCol },
             ]}
           >
             <View
@@ -338,7 +398,7 @@ const NotificationsScreen = () => {
             >
               <Icon
                 name={activeTab === 'unread' ? 'check-circle' : 'bell-off'}
-                size={26}
+                size={24}
                 color={accentColor}
               />
             </View>
@@ -348,20 +408,17 @@ const NotificationsScreen = () => {
                   ? 'सभी सूचनाएँ पढ़ी जा चुकी हैं'
                   : 'All caught up!'
                 : isHi
-                ? 'कोई सूचना नहीं है'
-                : 'No notifications yet'}
+                  ? 'कोई सूचना नहीं है'
+                  : 'No notifications yet'}
             </Text>
             <Text style={[styles.emptySubtitle, { color: textMuted }]}>
               {activeTab === 'unread'
                 ? isHi
                   ? 'फिलहाल कोई अपठित सूचना शेष नहीं है।'
                   : 'You have no unread notifications right now.'
-                : t(
-                    'notifications.empty',
-                    isHi
-                      ? 'नई सूचनाएँ आने पर यहाँ दिखाई देंगी।'
-                      : 'You have no notifications right now.',
-                  )}
+                : isHi
+                  ? 'नई सूचनाएँ आने पर यहाँ दिखाई देंगी।'
+                  : 'New notifications will appear here.'}
             </Text>
           </View>
         }
@@ -379,7 +436,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    paddingBottom: 12,
+    paddingBottom: 10,
     borderBottomWidth: 1,
   },
   headerLeft: {
@@ -389,12 +446,8 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 6,
+    padding: 4,
+    marginRight: 8,
   },
   titleRow: {
     flexDirection: 'row',
@@ -407,13 +460,13 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   unreadPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 7,
+    paddingVertical: 1.5,
     borderRadius: 99,
     borderWidth: 1,
   },
   unreadPillText: {
-    fontSize: 10.5,
+    fontSize: 10,
     fontWeight: '700',
   },
   headerSubtitle: {
@@ -423,24 +476,25 @@ const styles = StyleSheet.create({
   markAllBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 9,
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
     borderWidth: 1,
   },
   markAllText: {
-    fontSize: 11.5,
+    fontSize: 11,
     fontWeight: '700',
   },
   tabBar: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
     borderBottomWidth: 1,
   },
   tabItem: {
-    paddingVertical: 11,
-    marginRight: 24,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
     borderBottomWidth: 2,
     borderBottomColor: 'transparent',
   },
@@ -448,102 +502,134 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   listContent: {
-    paddingHorizontal: 14,
-    paddingTop: 14,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    flexGrow: 1,
   },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  unreadBar: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 3,
-  },
-  iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    marginTop: 2,
-  },
-  itemBody: {
-    flex: 1,
-  },
-  metaTopRow: {
+  tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 5,
-  },
-  categoryTag: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
     borderWidth: 1,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
   },
-  categoryTagText: {
+  thCell: {
     fontSize: 10.5,
     fontWeight: '700',
   },
-  timeWrap: {
+  tableRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
   },
-  timeText: {
-    fontSize: 11,
-    fontWeight: '500',
+  rowSeparator: {
+    height: 1,
+  },
+  colStatus: {
+    width: 22,
+    alignItems: 'center',
+  },
+  colDetails: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  colType: {
+    width: 68,
+  },
+  colTime: {
+    width: 44,
+  },
+  colAction: {
+    width: 24,
+  },
+  statusCell: {
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  rowIndexText: {
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   unreadDot: {
     width: 7,
     height: 7,
     borderRadius: 4,
   },
+  detailsCell: {
+    justifyContent: 'center',
+  },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  miniIconBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   itemTitle: {
-    fontSize: 12.5,
-    lineHeight: 19,
-    marginBottom: 3,
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 16,
   },
   itemMessage: {
-    fontSize: 11.5,
-    lineHeight: 18,
+    fontSize: 10.5,
+    lineHeight: 15,
+    paddingLeft: 26,
+  },
+  centerCell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    maxWidth: 64,
+  },
+  categoryTagText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  timeText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
   emptyCard: {
-    marginTop: 32,
-    paddingVertical: 36,
+    marginTop: 24,
+    paddingVertical: 32,
     paddingHorizontal: 24,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
   },
   emptyIconBox: {
-    width: 54,
-    height: 54,
-    borderRadius: 14,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   emptyTitle: {
     fontSize: 12.5,
-    fontWeight: '800',
-    marginBottom: 6,
+    fontWeight: '700',
+    marginBottom: 4,
     textAlign: 'center',
   },
   emptySubtitle: {
     fontSize: 11,
-    lineHeight: 19,
+    lineHeight: 17,
     textAlign: 'center',
   },
 });

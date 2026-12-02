@@ -22,7 +22,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 
 export interface UserProfileData {
   avatarUri: string;
@@ -134,7 +134,7 @@ const ProfileScreen = () => {
       const res = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
       if (res.assets && res.assets.length > 0 && res.assets[0].uri) {
         updateField('avatarUri', res.assets[0].uri);
-        Toast.show({ type: 'success', text1: 'फ़ोटो चुनी गई' });
+        AppNotify.show({ type: 'success', text1: 'फ़ोटो चुनी गई' });
       }
     } catch (e) {
       console.error('Failed to pick profile photo', e);
@@ -144,7 +144,7 @@ const ProfileScreen = () => {
   // Save profile changes
   const handleSaveProfile = async () => {
     if (!profile.fullName.trim()) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'पूरा नाम आवश्यक है',
         text2: 'कृपया अपना नाम दर्ज करें।',
@@ -154,30 +154,30 @@ const ProfileScreen = () => {
 
     try {
       await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'बदलाव सहेजे गए',
         text2: 'आपकी प्रोफाइल जानकारी सफलतापूर्वक सहेज ली गई है।',
       });
     } catch (e) {
       console.error('Failed to save profile', e);
-      Toast.show({ type: 'error', text1: 'त्रुटि', text2: 'सहेजने में असमर्थ।' });
+      AppNotify.show({ type: 'error', text1: 'त्रुटि', text2: 'सहेजने में असमर्थ।' });
     }
   };
 
   // Handle Mobile Number Change
   const handleRequestOtp = () => {
     if (!newMobileNumber.trim() || newMobileNumber.length < 10) {
-      Toast.show({ type: 'error', text1: 'कृपया सही मोबाइल नंबर दर्ज करें' });
+      AppNotify.show({ type: 'error', text1: 'कृपया सही मोबाइल नंबर दर्ज करें' });
       return;
     }
     setOtpStep(true);
-    Toast.show({ type: 'info', text1: 'OTP भेजा गया', text2: 'आपके नए नंबर पर 6 अंकों का OTP भेजा गया है।' });
+    AppNotify.show({ type: 'info', text1: 'OTP भेजा गया', text2: 'आपके नए नंबर पर 6 अंकों का OTP भेजा गया है।' });
   };
 
   const handleVerifyOtp = () => {
     if (enteredOtp.length < 4) {
-      Toast.show({ type: 'error', text1: 'कृपया सही OTP दर्ज करें' });
+      AppNotify.show({ type: 'error', text1: 'कृपया सही OTP दर्ज करें' });
       return;
     }
     const masked = `+91 ••••••• ${newMobileNumber.slice(-4)}`;
@@ -186,7 +186,7 @@ const ProfileScreen = () => {
     setOtpStep(false);
     setNewMobileNumber('');
     setEnteredOtp('');
-    Toast.show({ type: 'success', text1: 'मोबाइल नंबर अपडेट हुआ', text2: 'नया मोबाइल नंबर सफलतापूर्वक सत्यापित हो गया।' });
+    AppNotify.show({ type: 'success', text1: 'मोबाइल नंबर अपडेट हुआ', text2: 'नया मोबाइल नंबर सफलतापूर्वक सत्यापित हो गया।' });
   };
 
   // Display Name combining prefix and full name
@@ -222,7 +222,7 @@ const ProfileScreen = () => {
             style={styles.backButton}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Icon name="arrow-left" size={24} color={maroonColor} />
+            <Icon name="chevron-left" size={24} color={maroonColor} />
           </TouchableOpacity>
 
           <View style={styles.headerTitleGroup}>

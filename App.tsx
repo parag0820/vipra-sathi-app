@@ -5,11 +5,11 @@ import { QueryClient } from '@tanstack/react-query';
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Toast from 'react-native-toast-message';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AppNavigator from './src/navigation/AppNavigator';
 import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
 import { AuthProvider } from './src/context/AuthContext';
+import { AppNotificationModal } from './src/components/AppNotificationModal';
 import './src/i18n'; // Initialize i18n
 
 const queryClient = new QueryClient({
@@ -44,7 +44,7 @@ function App(): React.JSX.Element {
         <AuthProvider>
           <SafeAreaProvider>
             <ThemedApp />
-            <Toast />
+            <AppNotificationModal />
           </SafeAreaProvider>
         </AuthProvider>
       </ThemeProvider>

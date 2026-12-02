@@ -1,5 +1,5 @@
 import axios from 'axios';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -31,7 +31,7 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     const message = error.response?.data?.message || error.message || 'An unexpected error occurred';
-    Toast.show({
+    AppNotify.show({
       type: 'error',
       text1: 'Error',
       text2: message,

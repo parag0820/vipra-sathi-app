@@ -7,12 +7,21 @@ export interface Author {
   verified?: boolean;
 }
 
+export interface ReplyAttachment {
+  url?: string;
+  uri?: string;
+  name?: string;
+  type?: string;
+}
+
 export interface Comment {
   id: string;
   author: Author;
   content: string;
   createdAt: string; // ISO date string
   likes: number;
+  attachment?: string | ReplyAttachment | null;
+  voice?: string | null;
 }
 
 export interface Post {

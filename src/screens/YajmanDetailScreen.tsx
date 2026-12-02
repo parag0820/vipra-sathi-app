@@ -12,8 +12,9 @@ import {
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Feather as Icon } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
 import { useYajmans } from '../hooks/useYajmans';
@@ -52,6 +53,8 @@ const YajmanDetailScreen: React.FC = () => {
   const navigation = useNavigation<NavigationProp>();
   const route = useRoute<DetailRouteProp>();
   const insets = useSafeAreaInsets();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
   const { yajmans, deleteYajman } = useYajmans();
 
   // Get the most up-to-date yajman from the hook in case it was edited
@@ -70,7 +73,7 @@ const YajmanDetailScreen: React.FC = () => {
           onPress: async () => {
             try {
               await deleteYajman(yajman.id);
-              Toast.show({
+              AppNotify.show({
                 type: 'info',
                 text1: 'यजमान हटाया गया',
                 text2: `${yajman.name} को सूची से हटा दिया गया है।`,
@@ -78,7 +81,7 @@ const YajmanDetailScreen: React.FC = () => {
               navigation.goBack();
             } catch (err) {
               console.error('Failed to delete yajman:', err);
-              Toast.show({
+              AppNotify.show({
                 type: 'error',
                 text1: 'त्रुटि',
                 text2: 'यजमान हटाने में समस्या आई।',
@@ -95,10 +98,10 @@ const YajmanDetailScreen: React.FC = () => {
     if (yajman.callingMobile) {
       const clean = yajman.callingMobile.replace(/[^\d+]/g, '');
       Linking.openURL(`tel:${clean}`).catch(() => {
-        Toast.show({ type: 'error', text1: 'कॉल शुरू नहीं हो सकी' });
+        AppNotify.show({ type: 'error', text1: 'कॉल शुरू नहीं हो सकी' });
       });
     } else {
-      Toast.show({ type: 'info', text1: 'कॉलिंग नंबर उपलब्ध नहीं है' });
+      AppNotify.show({ type: 'info', text1: 'कॉलिंग नंबर उपलब्ध नहीं है' });
     }
   };
 
@@ -108,10 +111,10 @@ const YajmanDetailScreen: React.FC = () => {
       const cleanNum = num.replace(/\D/g, '');
       const fullNum = cleanNum.startsWith('91') ? cleanNum : `91${cleanNum}`;
       Linking.openURL(`whatsapp://send?phone=${fullNum}`).catch(() => {
-        Toast.show({ type: 'error', text1: 'व्हाट्सएप नहीं खुल सका' });
+        AppNotify.show({ type: 'error', text1: 'व्हाट्सएप नहीं खुल सका' });
       });
     } else {
-      Toast.show({ type: 'info', text1: 'व्हाट्सएप नंबर उपलब्ध नहीं है' });
+      AppNotify.show({ type: 'info', text1: 'व्हाट्सएप नंबर उपलब्ध नहीं है' });
     }
   };
 
@@ -179,10 +182,10 @@ const YajmanDetailScreen: React.FC = () => {
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             activeOpacity={0.7}
           >
-            <Icon name="chevron-left" size={26} color={PRIMARY_MAROON} />
+            <Icon name="chevron-left" size={24} color={PRIMARY_MAROON} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: isDark ? '#FCA5A5' : PRIMARY_MAROON }]}>
-            यजमान विवरण
+            {isHi ? 'यजमान विवरण' : 'Yajman Details'}
           </Text>
         </View>
 
@@ -259,7 +262,7 @@ const YajmanDetailScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <Icon name="phone" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.actionBtnText}>कॉल करें</Text>
+              <Text style={styles.actionBtnText}>{isHi ? 'कॉल करें' : 'Call'}</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -268,12 +271,12 @@ const YajmanDetailScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <Icon name="message-circle" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.actionBtnText}>व्हाट्सएप</Text>
+              <Text style={styles.actionBtnText}>{isHi ? 'व्हाट्सएप' : 'WhatsApp'}</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        {/* Section 1: संपर्क विवरण (Contact Details) */}
+        {/* Section 1: Contact Details */}
         <View
           style={[
             styles.detailSectionCard,
@@ -284,18 +287,18 @@ const YajmanDetailScreen: React.FC = () => {
           ]}
         >
           <Text style={[styles.sectionHeading, { color: isDark ? '#FCA5A5' : PRIMARY_MAROON }]}>
-            संपर्क विवरण
+            {isHi ? 'संपर्क विवरण' : 'Contact Details'}
           </Text>
-          <InfoRow icon="phone" label="कॉलिंग नंबर" value={yajman.callingMobile} />
+          <InfoRow icon="phone" label={isHi ? 'कॉलिंग नंबर' : 'Calling Number'} value={yajman.callingMobile} />
           <InfoRow
             icon="message-circle"
-            label="व्हाट्सएप नंबर"
+            label={isHi ? 'व्हाट्सएप नंबर' : 'WhatsApp Number'}
             value={yajman.whatsappMobile || yajman.callingMobile}
           />
-          <InfoRow icon="mail" label="ईमेल पता" value={yajman.email} />
+          <InfoRow icon="mail" label={isHi ? 'ईमेल पता' : 'Email Address'} value={yajman.email} />
         </View>
 
-        {/* Section 2: महत्वपूर्ण तिथियाँ (Important Dates) */}
+        {/* Section 2: Important Dates */}
         {hasDates && (
           <View
             style={[
@@ -307,19 +310,19 @@ const YajmanDetailScreen: React.FC = () => {
             ]}
           >
             <Text style={[styles.sectionHeading, { color: isDark ? '#FCA5A5' : PRIMARY_MAROON }]}>
-              महत्वपूर्ण तिथियाँ
+              {isHi ? 'महत्वपूर्ण तिथियाँ' : 'Important Dates'}
             </Text>
-            <InfoRow icon="gift" label="जन्मदिन" value={birthdayFormatted} />
-            <InfoRow icon="heart" label="विवाह वर्षगांठ" value={anniversaryFormatted} />
+            <InfoRow icon="gift" label={isHi ? 'जन्मदिन' : 'Birthday'} value={birthdayFormatted} />
+            <InfoRow icon="heart" label={isHi ? 'विवाह वर्षगांठ' : 'Anniversary'} value={anniversaryFormatted} />
             <InfoRow
               icon="calendar"
-              label={yajman.yearlyProgramName || 'वार्षिक कार्यक्रम'}
+              label={yajman.yearlyProgramName || (isHi ? 'वार्षिक कार्यक्रम' : 'Yearly Program')}
               value={yearlyProgramFormatted}
             />
           </View>
         )}
 
-        {/* Section 3: निवास एवं पता (Address) */}
+        {/* Section 3: Address */}
         {hasAddress && (
           <View
             style={[
@@ -331,15 +334,15 @@ const YajmanDetailScreen: React.FC = () => {
             ]}
           >
             <Text style={[styles.sectionHeading, { color: isDark ? '#FCA5A5' : PRIMARY_MAROON }]}>
-              निवास एवं पता
+              {isHi ? 'निवास एवं पता' : 'Address & Location'}
             </Text>
-            <InfoRow icon="map-pin" label="शहर" value={yajman.city} />
-            <InfoRow icon="map" label="राज्य" value={yajman.state} />
-            <InfoRow icon="home" label="पूरा पता" value={yajman.address} />
+            <InfoRow icon="map-pin" label={isHi ? 'शहर' : 'City'} value={yajman.city} />
+            <InfoRow icon="map" label={isHi ? 'राज्य' : 'State'} value={yajman.state} />
+            <InfoRow icon="home" label={isHi ? 'पूरा पता' : 'Full Address'} value={yajman.address} />
           </View>
         )}
 
-        {/* Section 4: अन्य विवरण एवं टिप्पणी (Other & Notes) */}
+        {/* Section 4: Other & Notes */}
         {hasOther && (
           <View
             style={[
@@ -351,9 +354,9 @@ const YajmanDetailScreen: React.FC = () => {
             ]}
           >
             <Text style={[styles.sectionHeading, { color: isDark ? '#FCA5A5' : PRIMARY_MAROON }]}>
-              अन्य विवरण एवं टिप्पणी
+              {isHi ? 'अन्य विवरण एवं टिप्पणी' : 'Other Details & Notes'}
             </Text>
-            <InfoRow icon="file-text" label="पंजीकरण तिथि" value={kycFormatted} />
+            <InfoRow icon="file-text" label={isHi ? 'पंजीकरण तिथि' : 'Registered Date'} value={kycFormatted} />
             {yajman.remark ? (
               <View
                 style={[
@@ -365,7 +368,7 @@ const YajmanDetailScreen: React.FC = () => {
                 ]}
               >
                 <Text style={[styles.remarkLabel, { color: isDark ? '#FCA5A5' : TEXT_MAROON }]}>
-                  विशेष टिप्पणी / नोट:
+                  {isHi ? 'विशेष टिप्पणी / नोट:' : 'Special Note:'}
                 </Text>
                 <Text style={[styles.remarkBody, { color: isDark ? '#E5E7EB' : '#374151' }]}>
                   {yajman.remark}
@@ -390,7 +393,7 @@ const YajmanDetailScreen: React.FC = () => {
           >
             <Icon name="edit-2" size={16} color={PRIMARY_MAROON} style={{ marginRight: 6 }} />
             <Text style={[styles.bottomEditBtnText, { color: PRIMARY_MAROON }]}>
-              यजमान विवरण संपादित करें
+              {isHi ? 'यजमान विवरण संपादित करें' : 'Edit Yajman Details'}
             </Text>
           </TouchableOpacity>
 
@@ -400,7 +403,9 @@ const YajmanDetailScreen: React.FC = () => {
             activeOpacity={0.7}
           >
             <Icon name="trash-2" size={15} color="#DC2626" style={{ marginRight: 6 }} />
-            <Text style={styles.bottomDeleteBtnText}>यजमान सूची से हटाएँ</Text>
+            <Text style={styles.bottomDeleteBtnText}>
+              {isHi ? 'यजमान सूची से हटाएँ' : 'Remove from List'}
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

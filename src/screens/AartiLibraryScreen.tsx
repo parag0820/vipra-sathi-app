@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,572 +8,909 @@ import {
   TextInput,
   Dimensions,
   StatusBar,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
+import { useTranslation } from 'react-i18next';
 
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
-import { MOCK_AARTIS } from '../data/mockLibrary';
-import { GOD_CATEGORIES, GodCategory, OTHER_SAMSKAR_CATEGORY } from '../data/godCategories';
+import {
+  AartiCategory,
+  AartiSubCategory,
+  AartiSubCategoryQueryParams,
+} from '../types/aarti';
+import {
+  aartiCategoryApi,
+  aartiSubCategoryApi,
+} from '../api/aarti';
 
 const { width } = Dimensions.get('window');
 
 const PRIMARY_MAROON = '#8B1D1D';
-const BORDER_COLOR = '#E5E7EB';
-const CARD_BORDER = '#FEE2E2';
-const MUTED_TEXT = '#6B7280';
-const DARK_TEXT = '#111827';
-const SOFT_PINK_BG = '#FFF0ED';
-
-const chunkArray = <T,>(arr: T[], size: number): T[][] => {
-  const result: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) {
-    result.push(arr.slice(i, i + size));
-  }
-  return result;
-};
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
+
+// Helper icon resolver for categories
+const getCategoryIcon = (categoryName: string): { iconName: string; symbolText?: string } => {
+  const name = categoryName.toLowerCase();
+  if (name.includes('ganesh') || name.includes('गणेश') || name.includes('विनायक')) {
+    return { iconName: 'om', symbolText: '卐' };
+  }
+  if (name.includes('shiv') || name.includes('शिव') || name.includes('महादेव')) {
+    return { iconName: 'water', symbolText: 'ॐ' };
+  }
+  if (name.includes('vishnu') || name.includes('विष्णु') || name.includes('narayan') || name.includes('नारायण')) {
+    return { iconName: 'creation', symbolText: 'ॐ' };
+  }
+  if (name.includes('lakshmi') || name.includes('लक्ष्मी')) {
+    return { iconName: 'gold' };
+  }
+  if (name.includes('durga') || name.includes('दुर्गा') || name.includes('ambey') || name.includes('अम्बे') || name.includes('kali') || name.includes('काली')) {
+    return { iconName: 'shield-sword-outline' };
+  }
+  if (name.includes('hanuman') || name.includes('हनुमान') || name.includes('bajrang')) {
+    return { iconName: 'weather-sunny' };
+  }
+  if (name.includes('ram') || name.includes('राम')) {
+    return { iconName: 'bow-arrow' };
+  }
+  if (name.includes('krishna') || name.includes('कृष्ण')) {
+    return { iconName: 'feather' };
+  }
+  if (name.includes('sai') || name.includes('साईं')) {
+    return { iconName: 'hands-pray' };
+  }
+  return { iconName: 'candle' };
+};
 
 const AartiLibraryScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NavigationProp>();
   const { isDark } = useTheme();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
 
-  const [selectedGod, setSelectedGod] = useState<GodCategory | null>(null);
+  // Navigation hierarchy state:
+  // 1. Categories: selectedCategory === null
+  // 2. Subcategories: selectedCategory !== null, stack has parents if nested
+  const [categories, setCategories] = useState<AartiCategory[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<AartiCategory | null>(null);
+
+  // Dynamic stack of parent subcategories (for unlimited nesting depth)
+  const [subCategoryStack, setSubCategoryStack] = useState<AartiSubCategory[]>([]);
+  // Subcategories displayed at the current active depth
+  const [currentLevelSubCategories, setCurrentLevelSubCategories] = useState<AartiSubCategory[]>([]);
+
+  // Search query
   const [searchQuery, setSearchQuery] = useState('');
 
-  const cardWidth = (width - 32 - 16) / 3;
+  // Loading & error states
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoadingSubCategories, setIsLoadingSubCategories] = useState<boolean>(false);
+  const [loadingSubCatId, setLoadingSubCatId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [apiError, setApiError] = useState<string | null>(null);
 
-  const displayedAartis = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+  // Theme tokens (Flat Maroon & White, zero elevations)
+  const screenBg = isDark ? '#121212' : '#FDFBF8';
+  const headerBg = isDark ? '#161616' : '#FFFFFF';
+  const cardBg = isDark ? '#1E1E1E' : '#FFFFFF';
+  const subtleBg = isDark ? '#252525' : '#FAF7F3';
+  const borderCol = isDark ? '#2D2D2D' : '#EFECE8';
+  const dividerCol = isDark ? '#262626' : '#F3EFEA';
+  const roseBg = isDark ? '#2B1B1B' : '#FFF0ED';
+  const roseBorder = isDark ? '#5C2424' : '#F2D8D5';
+  const accentColor = isDark ? '#FCA5A5' : PRIMARY_MAROON;
+  const textPrimary = isDark ? '#F3F4F6' : '#1C1917';
+  const textMuted = isDark ? '#9CA3AF' : '#78716C';
 
-    if (selectedGod) {
-      let list = MOCK_AARTIS.filter(
-        (a) => a.category === selectedGod.aartiCategory
-      );
-
-      // Fallback aartis if none exist directly
-      if (list.length === 0) {
-        list = [
-          {
-            id: `art_${selectedGod.id}_1`,
-            title: `${selectedGod.name_hi} जी की आरती`,
-            titleHindi: `${selectedGod.name_hi} जी की आरती`,
-            subtitleHindi: 'नित्य मंगल आरती पाठ',
-            category: selectedGod.aartiCategory,
-            subCategory: 'Aarti',
-            imageUrl: 'https://images.unsplash.com/photo-1579564639904-e5357c9ee364?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=60',
-            content: `जय जय जय ${selectedGod.name_hi} देवा। भक्त जनों की रक्षा कीजै, सफल कीजै सेवा॥`
-          },
-          {
-            id: `art_${selectedGod.id}_2`,
-            title: `${selectedGod.name_hi} महाआरती`,
-            titleHindi: `${selectedGod.name_hi} महाआरती`,
-            subtitleHindi: 'कर्पूर आरती एवं पुष्पांजलि',
-            category: selectedGod.aartiCategory,
-            subCategory: 'Maha Aarti',
-            imageUrl: 'https://images.unsplash.com/photo-1579564639904-e5357c9ee364?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=60',
-            content: `कर्पूरगौरं करुणावतारं संसारसारं भुजगेन्द्रहारम्। सदा वसन्तं हृदयारविन्दे भवं भवानीसहितं नमामि॥`
-          }
-        ];
+  // 1. Load Categories via GET /aarti-category/get-all
+  const loadCategories = useCallback(async (refresh: boolean = false) => {
+    try {
+      if (refresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
       }
+      setApiError(null);
+      const data = await aartiCategoryApi.getAll();
+      setCategories(data);
+    } catch (err) {
+      console.error('Failed to load categories from /aarti-category/get-all:', err);
+      setApiError('आरती श्रेणियां लोड नहीं हो सकीं। कृपया पुनः प्रयास करें।');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  }, []);
 
-      if (q.length > 0) {
-        return list.filter((a) => {
-          const title = (a.titleHindi || a.title).toLowerCase();
-          const sub = (a.subtitleHindi || a.subCategory || '').toLowerCase();
-          return title.includes(q) || sub.includes(q);
-        });
+  useEffect(() => {
+    loadCategories(false);
+  }, [loadCategories]);
+
+  // Current active parent subcategory (top of stack)
+  const currentParentSubCategory = useMemo<AartiSubCategory | null>(() => {
+    if (subCategoryStack.length === 0) return null;
+    return subCategoryStack[subCategoryStack.length - 1];
+  }, [subCategoryStack]);
+
+  // 2. Fetch Subcategories for Current Active Level
+  // If parentSubCatId is provided: GET /aarti-sub-category/get-all?parentSubCategoryId=...
+  // If parentSubCatId is null: GET /aarti-sub-category/get-all?categoryId=...
+  const loadSubCategoriesForLevel = useCallback(
+    async (categoryId: string, parentSubCatId: string | null) => {
+      try {
+        setIsLoadingSubCategories(true);
+        setApiError(null);
+
+        const params: AartiSubCategoryQueryParams = {
+          isActive: true,
+        };
+        if (parentSubCatId) {
+          params.parentSubCategoryId = parentSubCatId;
+        } else {
+          params.categoryId = categoryId;
+        }
+
+        const subs = await aartiSubCategoryApi.getAll(params);
+        setCurrentLevelSubCategories(subs);
+      } catch (err) {
+        console.error('Failed to load aarti subcategories for level:', err);
+        setApiError('उपश्रेणियां लोड करने में समस्या आई।');
+      } finally {
+        setIsLoadingSubCategories(false);
       }
+    },
+    []
+  );
 
-      return list;
-    }
-
-    if (q.length > 0) {
-      return MOCK_AARTIS.filter((a) => {
-        const title = (a.titleHindi || a.title).toLowerCase();
-        const cat = a.category.toLowerCase();
-        const sub = (a.subtitleHindi || a.subCategory || '').toLowerCase();
-        return title.includes(q) || cat.includes(q) || sub.includes(q);
-      });
-    }
-
-    return [];
-  }, [selectedGod, searchQuery]);
-
-  const handleSelectGod = (god: GodCategory) => {
-    setSelectedGod(god);
+  // 3. User taps a Category -> Enter Level 1 Subcategories
+  const handleSelectCategory = (category: AartiCategory) => {
+    setSelectedCategory(category);
+    setSubCategoryStack([]);
     setSearchQuery('');
+    loadSubCategoriesForLevel(category._id, null);
   };
 
+  // 4. User taps a Subcategory -> Check for nested subcategories, or open Aarti Detail
+  const handleSelectSubCategory = async (subCategory: AartiSubCategory) => {
+    setSearchQuery('');
+    try {
+      setLoadingSubCatId(subCategory._id);
+
+      // Check if there are inner nested subcategories under this subcategory!
+      const nestedSubs = await aartiSubCategoryApi.getAll({
+        parentSubCategoryId: subCategory._id,
+        isActive: true,
+      });
+
+      if (nestedSubs.length > 0) {
+        // There are nested subcategories! Push subCategory into stack and display inner subcategories
+        setSubCategoryStack((prev) => [...prev, subCategory]);
+        setCurrentLevelSubCategories(nestedSubs);
+        return;
+      }
+
+      // No more nested subcategories -> Final leaf subcategory!
+      // Navigate directly to Aarti's OWN detail screen
+      navigation.navigate('AartiDetail', { aartiId: subCategory._id });
+    } catch (err) {
+      console.error('Error selecting aarti subcategory:', err);
+      // Fallback navigate to detail if leaf
+      navigation.navigate('AartiDetail', { aartiId: subCategory._id });
+    } finally {
+      setLoadingSubCatId(null);
+    }
+  };
+
+  // Back button handler to step up one level at a time
   const handleBack = () => {
-    if (selectedGod) {
-      setSelectedGod(null);
+    if (subCategoryStack.length > 0) {
+      // Step up one level in nested subcategories
+      const newStack = subCategoryStack.slice(0, subCategoryStack.length - 1);
+      setSubCategoryStack(newStack);
+      setSearchQuery('');
+
+      if (newStack.length > 0) {
+        const parentId = newStack[newStack.length - 1]._id;
+        loadSubCategoriesForLevel(selectedCategory!._id, parentId);
+      } else {
+        loadSubCategoriesForLevel(selectedCategory!._id, null);
+      }
+    } else if (selectedCategory) {
+      // Back to Categories list
+      setSelectedCategory(null);
+      setSubCategoryStack([]);
+      setCurrentLevelSubCategories([]);
       setSearchQuery('');
     } else {
+      // Exit screen
       navigation.goBack();
     }
   };
 
+  // Jump directly to a specific breadcrumb level
+  const handleJumpToBreadcrumb = (depth: number) => {
+    setSearchQuery('');
+
+    if (depth === 0) {
+      // Jump to Categories list
+      setSelectedCategory(null);
+      setSubCategoryStack([]);
+      setCurrentLevelSubCategories([]);
+    } else if (depth === 1) {
+      // Jump to Category Root (Level 1)
+      setSubCategoryStack([]);
+      loadSubCategoriesForLevel(selectedCategory!._id, null);
+    } else {
+      // Jump to a specific parent subcategory in the stack
+      const targetStack = subCategoryStack.slice(0, depth - 1);
+      setSubCategoryStack(targetStack);
+      const parentId = targetStack[targetStack.length - 1]._id;
+      loadSubCategoriesForLevel(selectedCategory!._id, parentId);
+    }
+  };
+
+  // Filter categories by search
+  const displayedCategories = useMemo(() => {
+    if (searchQuery.trim().length === 0) return categories;
+    const q = searchQuery.trim().toLowerCase();
+    return categories.filter((cat) => cat.categoryName.toLowerCase().includes(q));
+  }, [categories, searchQuery]);
+
+  // Filter current level subcategories by search
+  const displayedSubCategories = useMemo(() => {
+    if (searchQuery.trim().length === 0) return currentLevelSubCategories;
+    const q = searchQuery.trim().toLowerCase();
+    return currentLevelSubCategories.filter(
+      (sub) =>
+        sub.subCategoryName.toLowerCase().includes(q) ||
+        (sub.title && sub.title.toLowerCase().includes(q)) ||
+        (sub.description && sub.description.toLowerCase().includes(q))
+    );
+  }, [currentLevelSubCategories, searchQuery]);
+
+  // Refresh handler
+  const handleRefresh = () => {
+    if (selectedCategory) {
+      const parentId = currentParentSubCategory ? currentParentSubCategory._id : null;
+      loadSubCategoriesForLevel(selectedCategory._id, parentId);
+    } else {
+      loadCategories(true);
+    }
+  };
+
+  // Header Title & Subtitle helper
+  const headerInfo = useMemo(() => {
+    if (currentParentSubCategory) {
+      const levelNum = currentParentSubCategory.level || subCategoryStack.length + 1;
+      return {
+        title: currentParentSubCategory.subCategoryName || currentParentSubCategory.title || (isHi ? 'आरती' : 'Aarti'),
+        subtitle: `${selectedCategory?.categoryName || (isHi ? 'आरती' : 'Aarti')} • ${isHi ? `उपश्रेणी (स्तर ${levelNum})` : `Subcategory (Level ${levelNum})`}`,
+      };
+    }
+    if (selectedCategory) {
+      return {
+        title: selectedCategory.categoryName,
+        subtitle: isHi ? 'उपश्रेणी चुनें, फिर आरती विवरण' : 'Select subcategory, then view details',
+      };
+    }
+    return {
+      title: isHi ? 'आरती संग्रह' : 'Aarti Library',
+      subtitle: isHi ? 'श्रेणी चुनें, फिर आंतरिक आरती व उपश्रेणी' : 'Select category, then inner aarti & subcategory',
+    };
+  }, [selectedCategory, currentParentSubCategory, subCategoryStack, isHi]);
+
   return (
-    <View style={[styles.container, { backgroundColor: isDark ? '#121212' : '#FFFFFF' }]}>
+    <View style={[styles.container, { backgroundColor: screenBg }]}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={isDark ? '#121212' : '#FFFFFF'}
+        backgroundColor={headerBg}
       />
 
-      {/* Top Header Bar */}
-      <View style={[styles.headerContainer, { paddingTop: Math.max(insets.top, 8) }]}>
+      {/* Flat Maroon & White Header */}
+      <View
+        style={[
+          styles.header,
+          {
+            paddingTop: insets.top + 6,
+            backgroundColor: headerBg,
+            borderBottomColor: borderCol,
+          },
+        ]}
+      >
         <View style={styles.headerLeft}>
           <TouchableOpacity
-            style={styles.backButton}
+            style={styles.backBtn}
             onPress={handleBack}
             activeOpacity={0.7}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Icon name="chevron-left" size={26} color={PRIMARY_MAROON} />
+            <Icon name="chevron-left" size={24} color={accentColor} />
           </TouchableOpacity>
-          <View style={styles.headerTextGroup}>
-            <Text style={styles.headerTitle}>
-              {selectedGod ? selectedGod.name_hi : 'आरती'}
+          <View style={styles.headerTextCol}>
+            <Text style={[styles.headerTitle, { color: accentColor }]} numberOfLines={1}>
+              {headerInfo.title}
             </Text>
-            <Text style={styles.headerSubtitle}>
-              {selectedGod ? 'आरती का प्रकार चुनें' : 'देवता चुनें, फिर आरती का पाठ'}
+            <Text style={[styles.headerSubtitle, { color: textMuted }]} numberOfLines={1}>
+              {headerInfo.subtitle}
             </Text>
           </View>
         </View>
       </View>
 
-      {/* Breadcrumb line (Only in Screen 2) */}
-      {selectedGod && (
-        <View style={[styles.breadcrumbRow, { backgroundColor: isDark ? '#1E1E1E' : '#FAFAFA' }]}>
-          <Text style={styles.breadcrumbText}>
-            आरती  /  <Text style={styles.breadcrumbActive}>{selectedGod.name_hi}</Text>
-          </Text>
+      {/* Interactive Breadcrumb Navigation Strip */}
+      {selectedCategory && (
+        <View style={[styles.breadcrumbStrip, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.breadcrumbContent}>
+            {/* Level 0: आरती */}
+            <TouchableOpacity onPress={() => handleJumpToBreadcrumb(0)} activeOpacity={0.7}>
+              <Text style={[styles.breadcrumbLink, { color: textMuted }]}>आरती</Text>
+            </TouchableOpacity>
+
+            <Icon name="chevron-right" size={11} color={textMuted} style={styles.breadcrumbChevron} />
+
+            {/* Level 1: Category Name */}
+            <TouchableOpacity onPress={() => handleJumpToBreadcrumb(1)} activeOpacity={0.7}>
+              <Text
+                style={[
+                  styles.breadcrumbLink,
+                  {
+                    color: subCategoryStack.length === 0 ? accentColor : textMuted,
+                    fontWeight: subCategoryStack.length === 0 ? '700' : '500',
+                  },
+                ]}
+              >
+                {selectedCategory.categoryName}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Level 2+: Nested Parent Subcategories */}
+            {subCategoryStack.map((sub, idx) => {
+              const isLast = idx === subCategoryStack.length - 1;
+              return (
+                <React.Fragment key={sub._id}>
+                  <Icon name="chevron-right" size={11} color={textMuted} style={styles.breadcrumbChevron} />
+                  <TouchableOpacity onPress={() => handleJumpToBreadcrumb(idx + 2)} activeOpacity={0.7}>
+                    <Text
+                      style={[
+                        styles.breadcrumbLink,
+                        {
+                          color: isLast ? accentColor : textMuted,
+                          fontWeight: isLast ? '700' : '500',
+                        },
+                      ]}
+                    >
+                      {sub.subCategoryName || sub.title}
+                    </Text>
+                  </TouchableOpacity>
+                </React.Fragment>
+              );
+            })}
+          </ScrollView>
         </View>
       )}
 
-      {/* Search Bar */}
-      <View style={styles.searchBarContainer}>
-        <View style={[styles.searchBox, { backgroundColor: isDark ? '#262626' : '#FFFFFF', borderColor: BORDER_COLOR }]}>
-          <Icon name="search" size={16} color={MUTED_TEXT} style={styles.searchIcon} />
+      {/* Compact Flat Search Bar */}
+      <View style={[styles.searchWrapper, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
+        <View style={[styles.searchContainer, { backgroundColor: subtleBg, borderColor: borderCol }]}>
+          <Icon name="search" size={14} color={accentColor} style={styles.searchIcon} />
           <TextInput
-            style={[styles.searchInput, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
+            style={[styles.searchInput, { color: textPrimary }]}
             placeholder={
-              selectedGod
-                ? `${selectedGod.name_hi} आरती खोजें`
-                : 'देवता या आरती का नाम खोजें'
+              selectedCategory ? 'उपश्रेणी या आरती खोजें...' : 'आरती श्रेणी खोजें...'
             }
-            placeholderTextColor={MUTED_TEXT}
+            placeholderTextColor={textMuted}
             value={searchQuery}
             onChangeText={setSearchQuery}
+            clearButtonMode="while-editing"
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Icon name="x" size={16} color={MUTED_TEXT} />
+              <Icon name="x" size={13} color={textMuted} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      {/* Scrollable Content */}
-      <ScrollView
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: insets.bottom + 24 }]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* ============================================================
-            SCREEN 1: DEITY GRID VIEW
-           ============================================================ */}
-        {!selectedGod && searchQuery.trim().length === 0 && (
-          <View>
-            <Text style={[styles.sectionTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-              देवता के अनुसार आरती
-            </Text>
+      {/* Error Banner */}
+      {apiError && (
+        <View style={[styles.errorBanner, { backgroundColor: roseBg, borderColor: roseBorder }]}>
+          <Icon name="alert-circle" size={14} color={accentColor} />
+          <Text style={[styles.errorText, { color: accentColor }]}>{apiError}</Text>
+          <TouchableOpacity onPress={handleRefresh} style={styles.retryBtn}>
+            <Text style={[styles.retryText, { color: accentColor }]}>पुनः प्रयास</Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
-            {/* 3-Column Grid */}
-            <View style={styles.gridContainer}>
-              {chunkArray(GOD_CATEGORIES, 3).map((row, rowIndex) => (
-                <View key={`grid-row-${rowIndex}`} style={styles.gridRow}>
-                  {row.map((item) => (
-                    <TouchableOpacity
-                      key={item.id}
-                      style={[
-                        styles.gridCard,
-                        { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' },
-                      ]}
-                      onPress={() => handleSelectGod(item)}
-                      activeOpacity={0.75}
-                    >
-                      <View style={[styles.iconCircle, { backgroundColor: SOFT_PINK_BG }]}>
-                        {item.symbolText ? (
-                          <Text style={styles.symbolText}>{item.symbolText}</Text>
-                        ) : (
-                          <MaterialCommunityIcons
-                            name={item.iconName as any}
-                            size={22}
-                            color={PRIMARY_MAROON}
-                          />
-                        )}
-                      </View>
-
-                      <Text
-                        style={[styles.deityName, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
-                        numberOfLines={1}
-                      >
-                        {item.name_hi}
-                      </Text>
-
-                      <Text style={styles.viewLinkText}>आरती देखें &gt;</Text>
-                    </TouchableOpacity>
-                  ))}
-                  {Array.from({ length: 3 - row.length }).map((_, i) => (
-                    <View key={`spacer-${i}`} style={styles.gridCardSpacer} />
-                  ))}
+      {/* Body Content */}
+      {isLoading ? (
+        <View style={styles.centerContainer}>
+          <ActivityIndicator size="small" color={accentColor} />
+          <Text style={[styles.loadingText, { color: textMuted }]}>आरती संग्रह लोड हो रहा है...</Text>
+        </View>
+      ) : (
+        <ScrollView
+          style={styles.contentScrollView}
+          contentContainerStyle={[styles.contentContainer, { flexGrow: 1, paddingBottom: insets.bottom + 24 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          nestedScrollEnabled={true}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              colors={[PRIMARY_MAROON]}
+              tintColor={PRIMARY_MAROON}
+            />
+          }
+        >
+          {/* VIEW 1: Categories List (when selectedCategory === null) */}
+          {!selectedCategory && (
+            <View>
+              <View style={styles.sectionHeaderRow}>
+                <Text style={[styles.sectionTitle, { color: textPrimary }]}>सभी आरती श्रेणियां</Text>
+                <View style={[styles.badgePill, { backgroundColor: roseBg, borderColor: roseBorder }]}>
+                  <Text style={[styles.badgePillText, { color: accentColor }]}>
+                    {displayedCategories.length} श्रेणियां
+                  </Text>
                 </View>
-              ))}
+              </View>
+
+              {displayedCategories.length === 0 ? (
+                <View style={[styles.emptyBox, { borderColor: borderCol, backgroundColor: cardBg }]}>
+                  <Icon name="inbox" size={28} color={textMuted} />
+                  <Text style={[styles.emptyTitle, { color: textPrimary }]}>कोई श्रेणी नहीं मिली</Text>
+                  <Text style={[styles.emptySubtitle, { color: textMuted }]}>
+                    {searchQuery ? 'अन्य शब्द खोजकर देखें' : 'श्रेणियां उपलब्ध नहीं हैं'}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.subCategoriesList}>
+                  {displayedCategories.map((category) => {
+                    const iconMeta = getCategoryIcon(category.categoryName);
+                    return (
+                      <TouchableOpacity
+                        key={category._id}
+                        style={[
+                          styles.subCategoryCard,
+                          {
+                            backgroundColor: cardBg,
+                            borderColor: borderCol,
+                          },
+                        ]}
+                        onPress={() => handleSelectCategory(category)}
+                        activeOpacity={0.7}
+                      >
+                        <View style={[styles.categoryIconCircle, { backgroundColor: roseBg, marginBottom: 0, marginRight: 10 }]}>
+                          {iconMeta.symbolText ? (
+                            <Text style={[styles.categorySymbolText, { color: accentColor }]}>
+                              {iconMeta.symbolText}
+                            </Text>
+                          ) : (
+                            <MaterialCommunityIcons
+                              name={iconMeta.iconName as any}
+                              size={18}
+                              color={accentColor}
+                            />
+                          )}
+                        </View>
+                        <View style={styles.subCategoryInfoCol}>
+                          <Text style={[styles.subCategoryName, { color: textPrimary }]} numberOfLines={1}>
+                            {category.categoryName}
+                          </Text>
+                          <Text style={[styles.subCategoryDesc, { color: textMuted }]} numberOfLines={1}>
+                            उपश्रेणियां व आरती देखें
+                          </Text>
+                        </View>
+                        <View style={styles.subCategoryRightAction}>
+                          <Icon name="chevron-right" size={16} color={accentColor} />
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
+          )}
 
-            {/* Bottom Wide Banner */}
-            <TouchableOpacity
-              style={[styles.bannerCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}
-              onPress={() => handleSelectGod(OTHER_SAMSKAR_CATEGORY as any)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.bannerIconCircle, { backgroundColor: SOFT_PINK_BG }]}>
-                <MaterialCommunityIcons
-                  name="lamp"
-                  size={20}
-                  color={PRIMARY_MAROON}
-                />
+          {/* VIEW 2: Subcategories List for Selected Category / Parent */}
+          {selectedCategory && (
+            <View>
+              <View style={styles.sectionHeaderRow}>
+                <View style={styles.subCatHeaderTitleCol}>
+                  <Text style={[styles.sectionTitle, { color: textPrimary }]}>
+                    {currentParentSubCategory
+                      ? currentParentSubCategory.subCategoryName || currentParentSubCategory.title
+                      : selectedCategory.categoryName}
+                  </Text>
+                  <Text style={[styles.sectionSubtitle, { color: textMuted }]}>
+                    {currentParentSubCategory
+                      ? `आंतरिक उपश्रेणियां (स्तर ${currentParentSubCategory.level || subCategoryStack.length + 1})`
+                      : 'उपश्रेणी चुनें (स्तर 1)'}
+                  </Text>
+                </View>
+
+                {isLoadingSubCategories && (
+                  <ActivityIndicator size="small" color={accentColor} style={{ marginLeft: 8 }} />
+                )}
               </View>
 
-              <View style={styles.bannerTextCol}>
-                <Text style={[styles.bannerTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                  नित्य संध्या एवं मंगल आरती
-                </Text>
-                <Text style={styles.bannerSubtitle}>दैनिक आरती, कर्पूर आरती व भोग आरती</Text>
-              </View>
+              {isLoadingSubCategories && displayedSubCategories.length === 0 ? (
+                <View style={styles.subCatLoadingBox}>
+                  <ActivityIndicator size="small" color={accentColor} />
+                  <Text style={[styles.loadingText, { color: textMuted }]}>उपश्रेणियां लोड हो रही हैं...</Text>
+                </View>
+              ) : displayedSubCategories.length === 0 ? (
+                <View style={[styles.emptyBox, { borderColor: borderCol, backgroundColor: cardBg }]}>
+                  <Icon name="folder" size={28} color={textMuted} />
+                  <Text style={[styles.emptyTitle, { color: textPrimary }]}>कोई उपश्रेणी नहीं मिली</Text>
+                  <Text style={[styles.emptySubtitle, { color: textMuted }]}>
+                    {searchQuery
+                      ? 'खोज के अनुसार कोई उपश्रेणी नहीं मिली'
+                      : 'इस श्रेणी के अंतर्गत अभी कोई उपश्रेणी उपलब्ध नहीं है'}
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.subCategoriesList}>
+                  {displayedSubCategories.map((subCategory) => {
+                    const isCardLoading = loadingSubCatId === subCategory._id;
+                    const levelLabel = `स्तर ${subCategory.level || subCategoryStack.length + 1}`;
+                    const subIconMeta = getCategoryIcon(
+                      subCategory.subCategoryName || selectedCategory?.categoryName || ''
+                    );
 
-              <Icon name="chevron-right" size={18} color={MUTED_TEXT} />
-            </TouchableOpacity>
+                    return (
+                      <TouchableOpacity
+                        key={subCategory._id}
+                        style={[
+                          styles.subCategoryCard,
+                          {
+                            backgroundColor: cardBg,
+                            borderColor: isCardLoading ? accentColor : borderCol,
+                          },
+                        ]}
+                        onPress={() => handleSelectSubCategory(subCategory)}
+                        activeOpacity={0.7}
+                        disabled={loadingSubCatId !== null}
+                      >
+                        <View style={[styles.categoryIconCircle, { backgroundColor: roseBg, marginBottom: 0, marginRight: 10 }]}>
+                          {subIconMeta.symbolText ? (
+                            <Text style={[styles.categorySymbolText, { color: accentColor }]}>
+                              {subIconMeta.symbolText}
+                            </Text>
+                          ) : (
+                            <MaterialCommunityIcons
+                              name={subIconMeta.iconName as any}
+                              size={18}
+                              color={accentColor}
+                            />
+                          )}
+                        </View>
 
-            <Text style={styles.footerCaption}>देवता चुनकर उपलब्ध आरतियाँ देखें।</Text>
-          </View>
-        )}
+                        <View style={styles.subCategoryInfoCol}>
+                          <View style={styles.subCategoryTitleRow}>
+                            <Text
+                              style={[styles.subCategoryName, { color: textPrimary }]}
+                              numberOfLines={1}
+                            >
+                              {subCategory.subCategoryName || subCategory.title}
+                            </Text>
+                            <View
+                              style={[
+                                styles.levelBadge,
+                                { backgroundColor: roseBg, borderColor: roseBorder },
+                              ]}
+                            >
+                              <Text style={[styles.levelBadgeText, { color: accentColor }]}>
+                                {levelLabel}
+                              </Text>
+                            </View>
+                          </View>
 
-        {/* ============================================================
-            SCREEN 2: INNER AARTI LIST VIEW
-           ============================================================ */}
-        {(selectedGod || searchQuery.trim().length > 0) && (
-          <View>
-            <View style={styles.listHeaderRow}>
-              <Text style={[styles.listHeaderTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}>
-                {selectedGod ? 'उपलब्ध आरतियाँ' : 'खोज परिणाम'}
-              </Text>
-              <Text style={styles.listHeaderCount}>
-                {displayedAartis.length} आरतियाँ
-              </Text>
+                          {Boolean(subCategory.description && subCategory.description.trim()) && (
+                            <Text
+                              style={[styles.subCategoryDesc, { color: textMuted }]}
+                              numberOfLines={2}
+                            >
+                              {subCategory.description}
+                            </Text>
+                          )}
+                        </View>
+
+                        <View style={styles.subCategoryRightAction}>
+                          {isCardLoading ? (
+                            <ActivityIndicator size="small" color={accentColor} />
+                          ) : (
+                            <View style={[styles.chevronCircle, { backgroundColor: subtleBg }]}>
+                              <Icon name="chevron-right" size={14} color={accentColor} />
+                            </View>
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
             </View>
-
-            {displayedAartis.map((aarti, index) => {
-              const formattedNumber = String(index + 1).padStart(2, '0');
-              const title = aarti.titleHindi || aarti.title;
-              const subtitle = aarti.subtitleHindi || aarti.subCategory || 'पावन आरती पाठ';
-
-              return (
-                <TouchableOpacity
-                  key={aarti.id}
-                  style={[styles.itemCard, { backgroundColor: isDark ? '#1E1E1E' : '#FFFFFF' }]}
-                  onPress={() => navigation.navigate('AartiDetail', { aartiId: aarti.id })}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.numberPill, { backgroundColor: SOFT_PINK_BG }]}>
-                    <Text style={styles.numberPillText}>{formattedNumber}</Text>
-                  </View>
-
-                  <View style={styles.itemTextCol}>
-                    <Text
-                      style={[styles.itemTitle, { color: isDark ? '#F8E6CE' : DARK_TEXT }]}
-                      numberOfLines={1}
-                    >
-                      {title}
-                    </Text>
-                    <Text style={styles.itemSubtitle} numberOfLines={1}>
-                      {subtitle}
-                    </Text>
-                  </View>
-
-                  <Icon name="chevron-right" size={16} color={MUTED_TEXT} />
-                </TouchableOpacity>
-              );
-            })}
-
-            {displayedAartis.length === 0 && (
-              <View style={styles.emptyStateBox}>
-                <Text style={styles.emptyStateText}>कोई आरती नहीं मिली।</Text>
-              </View>
-            )}
-
-            <Text style={styles.bottomListNote}>
-              आरती चुनने पर उसका संपूर्ण पाठ व धुन खुलेगी।
-            </Text>
-
-            {selectedGod && (
-              <TouchableOpacity
-                style={styles.backToGridBtn}
-                onPress={() => setSelectedGod(null)}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.backToGridBtnText}>← सभी देवता</Text>
-              </TouchableOpacity>
-            )}
-          </View>
-        )}
-      </ScrollView>
+          )}
+        </ScrollView>
+      )}
     </View>
   );
 };
+
+export default AartiLibraryScreen;
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  headerContainer: {
-    backgroundColor: '#FFFFFF',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  header: {
     paddingHorizontal: 16,
     paddingBottom: 10,
     borderBottomWidth: 1,
-    borderBottomColor: BORDER_COLOR,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
   },
-  backButton: {
+  backBtn: {
+    padding: 4,
     marginRight: 8,
-    padding: 2,
   },
-  headerTextGroup: {
+  headerTextCol: {
     flex: 1,
   },
   headerTitle: {
     fontSize: 16.5,
     fontWeight: '700',
-    color: PRIMARY_MAROON,
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
     fontSize: 10.5,
-    color: MUTED_TEXT,
     marginTop: 1,
   },
-  breadcrumbRow: {
-    paddingHorizontal: 16,
-    paddingVertical: 5,
+  breadcrumbStrip: {
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  breadcrumbText: {
-    fontSize: 10.5,
-    color: MUTED_TEXT,
-  },
-  breadcrumbActive: {
-    color: PRIMARY_MAROON,
-    fontWeight: '600',
-  },
-  searchBarContainer: {
+    paddingVertical: 6,
     paddingHorizontal: 16,
-    paddingVertical: 10,
   },
-  searchBox: {
+  breadcrumbContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 8,
+  },
+  breadcrumbLink: {
+    fontSize: 11,
+    paddingVertical: 2,
+  },
+  breadcrumbChevron: {
+    marginHorizontal: 5,
+  },
+  searchWrapper: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  searchContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
+    borderRadius: 8,
     paddingHorizontal: 10,
-    height: 38,
+    height: 34,
   },
   searchIcon: {
-    marginRight: 8,
+    marginRight: 7,
   },
   searchInput: {
     flex: 1,
     fontSize: 12,
     paddingVertical: 0,
-    height: '100%',
   },
-  scrollContent: {
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    marginHorizontal: 16,
+    marginTop: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  errorText: {
+    fontSize: 11,
+    flex: 1,
+    marginLeft: 8,
+  },
+  retryBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  retryText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  centerContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  loadingText: {
+    fontSize: 11.5,
+    marginTop: 8,
+  },
+  contentScrollView: {
+    flex: 1,
+  },
+  contentContainer: {
     paddingHorizontal: 16,
-    paddingTop: 4,
+    paddingTop: 12,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  subCatHeaderTitleCol: {
+    flex: 1,
   },
   sectionTitle: {
     fontSize: 12.5,
     fontWeight: '700',
-    marginBottom: 10,
   },
-  gridContainer: {
-    marginBottom: 10,
+  sectionSubtitle: {
+    fontSize: 10,
+    marginTop: 1,
   },
-  gridRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 8,
-  },
-  gridCard: {
-    flex: 1,
-    borderRadius: 10,
+  badgePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: CARD_BORDER,
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  gridCardSpacer: {
-    flex: 1,
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  symbolText: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: PRIMARY_MAROON,
-  },
-  deityName: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginBottom: 2,
-  },
-  viewLinkText: {
+  badgePillText: {
     fontSize: 9.5,
-    color: PRIMARY_MAROON,
+    fontWeight: '600',
   },
-  bannerCard: {
+  categoriesGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  categoryCard: {
+    borderRadius: 8,
     borderWidth: 1,
-    borderColor: CARD_BORDER,
     padding: 12,
     marginBottom: 10,
   },
-  bannerIconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+  categoryIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 8,
+  },
+  categorySymbolText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  categoryName: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+    minHeight: 32,
+  },
+  categoryCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingTop: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#F3EFEA',
+  },
+  categoryActionText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  subCategoriesList: {
+    gap: 8,
+  },
+  subCategoryCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  subCategoryIndexCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
-  bannerTextCol: {
-    flex: 1,
-  },
-  bannerTitle: {
-    fontSize: 12.5,
+  subCategoryIndexText: {
+    fontSize: 10.5,
     fontWeight: '700',
   },
-  bannerSubtitle: {
-    fontSize: 10.5,
-    color: MUTED_TEXT,
-    marginTop: 2,
+  subCategoryInfoCol: {
+    flex: 1,
   },
-  footerCaption: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  listHeaderRow: {
+  subCategoryTitleRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-    marginTop: 2,
+    paddingRight: 6,
   },
-  listHeaderTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  listHeaderCount: {
-    fontSize: 11,
-    color: MUTED_TEXT,
-  },
-  itemCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginBottom: 8,
-  },
-  numberPill: {
-    width: 28,
-    height: 26,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  numberPillText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: PRIMARY_MAROON,
-  },
-  itemTextCol: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  itemTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  itemSubtitle: {
-    fontSize: 10.5,
-    color: MUTED_TEXT,
-    marginTop: 2,
-  },
-  emptyStateBox: {
-    paddingVertical: 30,
-    alignItems: 'center',
-  },
-  emptyStateText: {
-    fontSize: 11.5,
-    color: MUTED_TEXT,
-  },
-  bottomListNote: {
-    fontSize: 11,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 14,
-    marginBottom: 6,
-  },
-  backToGridBtn: {
-    alignSelf: 'center',
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-  },
-  backToGridBtnText: {
+  subCategoryName: {
     fontSize: 12,
     fontWeight: '600',
-    color: PRIMARY_MAROON,
+    flex: 1,
+    marginRight: 6,
+  },
+  levelBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  levelBadgeText: {
+    fontSize: 9,
+    fontWeight: '600',
+  },
+  subCategoryDesc: {
+    fontSize: 10,
+    marginTop: 3,
+    lineHeight: 14,
+  },
+  subCategoryRightAction: {
+    marginLeft: 6,
+  },
+  chevronCircle: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subCatLoadingBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 24,
+  },
+  emptyBox: {
+    borderRadius: 8,
+    borderWidth: 1,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  emptyTitle: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    marginTop: 8,
+  },
+  emptySubtitle: {
+    fontSize: 10.5,
+    marginTop: 3,
+    textAlign: 'center',
   },
 });
-
-export default AartiLibraryScreen;

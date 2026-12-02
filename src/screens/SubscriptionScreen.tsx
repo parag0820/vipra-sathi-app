@@ -11,7 +11,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Feather as Icon } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { useTheme } from '../theme/ThemeContext';
 
 const PRIMARY_MAROON = '#8B1D1D';
@@ -109,7 +109,7 @@ const SubscriptionScreen = () => {
 
   const handleSelectPlan = (plan: PlanConfig) => {
     setSelectedPlanId(plan.id);
-    Toast.show({
+    AppNotify.show({
       type: 'info',
       text1: plan.name,
       text2: isHi

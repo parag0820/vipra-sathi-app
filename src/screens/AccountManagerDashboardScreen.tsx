@@ -14,7 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather as Icon } from '@expo/vector-icons';
-import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 import { useTranslation } from 'react-i18next';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
@@ -362,71 +362,39 @@ const AccountManagerDashboardScreen = () => {
           </View>
         </View>
 
-        {/* Income & Expense 2-Column Metric Cards */}
-        <View style={styles.statsRow}>
-          <View
-            style={[
-              styles.statCard,
-              { backgroundColor: cardBg, borderColor: borderCol },
-            ]}
-          >
-            <View style={[styles.statCircle, { backgroundColor: greenBg }]}>
-              <Icon name="arrow-down" size={15} color={greenText} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statLabel, { color: textMuted }]}>
-                {isHi ? 'कुल आय' : 'Total Income'}
-              </Text>
-              <Text
-                style={[styles.statValue, { color: greenText }]}
-                numberOfLines={1}
-              >
-                ₹{totals.income.toLocaleString('en-IN')}
-              </Text>
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.statCard,
-              { backgroundColor: cardBg, borderColor: borderCol },
-            ]}
-          >
-            <View style={[styles.statCircle, { backgroundColor: roseBg }]}>
-              <Icon name="arrow-up" size={15} color={accentColor} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statLabel, { color: textMuted }]}>
-                {isHi ? 'कुल खर्च' : 'Total Expense'}
-              </Text>
-              <Text
-                style={[styles.statValue, { color: accentColor }]}
-                numberOfLines={1}
-              >
-                ₹{totals.expense.toLocaleString('en-IN')}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Net Savings Strip */}
+        {/* Single-Frame Summary Card (Total Income | Total Expense | Net Saving) */}
         <View
           style={[
-            styles.netStrip,
-            { backgroundColor: subtleBg, borderColor: borderCol },
+            styles.summaryRibbon,
+            { backgroundColor: cardBg, borderColor: borderCol },
           ]}
         >
-          <View>
-            <Text style={[styles.netTitle, { color: textPrimary }]}>
-              {isHi ? 'शुद्ध बचत' : 'Net Savings'}
+          <View style={styles.ribbonCol}>
+            <Text style={[styles.ribbonLabel, { color: textMuted }]}>
+              {isHi ? 'कुल आय' : 'Total Income'}
             </Text>
-            <Text style={[styles.netSubtitle, { color: textMuted }]}>
-              {isHi ? 'आय - खर्च' : 'Income - Expense'}
+            <Text style={[styles.ribbonVal, { color: greenText }]} numberOfLines={1}>
+              +₹{totals.income.toLocaleString('en-IN')}
             </Text>
           </View>
-          <Text style={[styles.netAmount, { color: accentColor }]}>
-            ₹{totals.net.toLocaleString('en-IN')}
-          </Text>
+          <View style={[styles.ribbonDivider, { backgroundColor: dividerCol }]} />
+          <View style={styles.ribbonCol}>
+            <Text style={[styles.ribbonLabel, { color: textMuted }]}>
+              {isHi ? 'कुल खर्च' : 'Total Expense'}
+            </Text>
+            <Text style={[styles.ribbonVal, { color: accentColor }]} numberOfLines={1}>
+              −₹{totals.expense.toLocaleString('en-IN')}
+            </Text>
+          </View>
+          <View style={[styles.ribbonDivider, { backgroundColor: dividerCol }]} />
+          <View style={styles.ribbonCol}>
+            <Text style={[styles.ribbonLabel, { color: textMuted }]}>
+              {isHi ? 'शुद्ध बचत' : 'Net Saving'}
+            </Text>
+            <Text style={[styles.ribbonVal, { color: textPrimary }]} numberOfLines={1}>
+              ₹{totals.net.toLocaleString('en-IN')}
+            </Text>
+          </View>
         </View>
 
         {/* Primary Add Income / Add Expense Action Buttons */}
@@ -524,43 +492,43 @@ const AccountManagerDashboardScreen = () => {
             </TouchableOpacity>
           </View>
 
-          {/* All / Income / Expense Filter Pills */}
-          <View style={styles.typePillsRow}>
-            {(
-              [
-                { key: 'all', labelHi: 'सभी', labelEn: 'All' },
-                { key: 'income', labelHi: 'आय', labelEn: 'Income' },
-                { key: 'expense', labelHi: 'खर्च', labelEn: 'Expense' },
-              ] as const
-            ).map((tab) => {
-              const active = typeFilter === tab.key;
-              return (
-                <TouchableOpacity
-                  key={tab.key}
-                  activeOpacity={0.75}
-                  onPress={() => setTypeFilter(tab.key)}
-                  style={[
-                    styles.typePill,
-                    {
-                      backgroundColor: active ? roseBg : 'transparent',
-                      borderColor: active ? roseBorder : borderCol,
-                    },
-                  ]}
-                >
-                  <Text
+          {/* All / Income / Expense Underline Selection Tabs */}
+          <View style={[styles.typeTabBar, { borderBottomColor: dividerCol }]}>
+            <View style={styles.typeTabContainer}>
+              {(
+                [
+                  { key: 'all', labelHi: 'सभी', labelEn: 'All' },
+                  { key: 'income', labelHi: 'आय', labelEn: 'Income' },
+                  { key: 'expense', labelHi: 'खर्च', labelEn: 'Expense' },
+                ] as const
+              ).map((tab) => {
+                const active = typeFilter === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    activeOpacity={0.75}
+                    onPress={() => setTypeFilter(tab.key)}
                     style={[
-                      styles.typePillText,
-                      {
-                        color: active ? accentColor : textPrimary,
-                        fontWeight: active ? '700' : '500',
-                      },
+                      styles.typeTabBtn,
+                      active && { borderBottomColor: accentColor },
                     ]}
                   >
-                    {isHi ? tab.labelHi : tab.labelEn}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
+                    <Text
+                      style={[
+                        styles.typeTabText,
+                        active && styles.typeTabTextActive,
+                        {
+                          color: active ? accentColor : textMuted,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {isHi ? tab.labelHi : tab.labelEn}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
 
           <View style={styles.listSubHeaderRow}>
@@ -669,13 +637,10 @@ const AccountManagerDashboardScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Date Picker Modal */}
-      <DatePicker
-        modal
-        open={openDatePicker}
+      {/* Calendar Date Modal */}
+      <CalendarDateModal
+        visible={openDatePicker}
         date={selectedDate}
-        mode="date"
-        theme={isDark ? 'dark' : 'light'}
         onConfirm={(date) => {
           setOpenDatePicker(false);
           setSelectedDate(date);
@@ -841,54 +806,29 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
   },
-  statsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  statCard: {
-    flex: 1,
+  summaryRibbon: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    gap: 10,
+    paddingVertical: 11,
   },
-  statCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
+  ribbonCol: {
+    flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 6,
   },
-  statLabel: {
-    fontSize: 10.5,
+  ribbonDivider: {
+    width: 1,
+    height: 26,
+  },
+  ribbonLabel: {
+    fontSize: 10,
     fontWeight: '600',
     marginBottom: 2,
   },
-  statValue: {
-    fontSize: 15.5,
-    fontWeight: '800',
-  },
-  netStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  netTitle: {
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  netSubtitle: {
-    fontSize: 10,
-    marginTop: 1,
-  },
-  netAmount: {
-    fontSize: 16,
+  ribbonVal: {
+    fontSize: 13.5,
     fontWeight: '800',
   },
   actionRow: {
@@ -969,20 +909,28 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  typePillsRow: {
+  typeTabBar: {
+    borderBottomWidth: 1,
+    marginHorizontal: 14,
+    marginBottom: 10,
+  },
+  typeTabContainer: {
     flexDirection: 'row',
-    paddingHorizontal: 14,
-    gap: 8,
-    marginBottom: 8,
   },
-  typePill: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
+  typeTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
-  typePillText: {
-    fontSize: 11.5,
+  typeTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  typeTabTextActive: {
+    fontWeight: '700',
   },
   listSubHeaderRow: {
     flexDirection: 'row',

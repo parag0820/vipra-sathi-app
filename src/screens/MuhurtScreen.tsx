@@ -790,10 +790,10 @@ const MuhurtScreen = () => {
         <View style={styles.headerLeft}>
           <TouchableOpacity
             onPress={() => navigation.goBack()}
-            style={[styles.backBtn, { backgroundColor: roseBg }]}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={styles.backBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Icon name="chevron-left" size={18} color={accentColor} />
+            <Icon name="chevron-left" size={24} color={accentColor} />
           </TouchableOpacity>
           <View>
             <Text style={[styles.headerTitle, { color: accentColor }]}>
@@ -1135,11 +1135,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   backBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-    justifyContent: 'center',
-    alignItems: 'center',
+    padding: 4,
     marginRight: 8,
   },
   headerTitle: {

@@ -24,14 +24,14 @@ import { MOCK_POOJAS } from '../data/mockPoojas';
 import { PoojaPersonalNote, Pooja } from '../types/pooja';
 import { poojaApi } from '../api/pooja';
 import { isValidMongoId } from '../utils/objectId';
-import RichHtmlContent from '../components/RichHtmlContent';
+import RichHtmlContent, { extractTextAlign } from '../components/RichHtmlContent';
 import DynamicSection from '../components/DynamicSection';
 import {
   Feather as Icon,
   MaterialCommunityIcons,
   MaterialIcons,
 } from '@expo/vector-icons';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 
 type PoojaDetailRouteProp = {
   key: string;
@@ -197,7 +197,7 @@ const PoojaDetailScreen = () => {
     if (isSavingNote) return;
 
     if (!modalTitle.trim()) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'शीर्षक आवश्यक है',
         text2: 'कृपया नोट का शीर्षक दर्ज करें।',
@@ -206,7 +206,7 @@ const PoojaDetailScreen = () => {
     }
 
     if (!modalContent.trim()) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'विवरण आवश्यक है',
         text2: 'कृपया नोट का विवरण दर्ज करें।',
@@ -223,14 +223,14 @@ const PoojaDetailScreen = () => {
           modalContent,
           modalIsPinned
         );
-        Toast.show({
+        AppNotify.show({
           type: 'success',
           text1: 'बदलाव सहेजे गए',
           text2: 'नोट सफलतापूर्वक अपडेट हो गया है।',
         });
       } else {
         await addPersonalNote(modalTitle, modalContent, modalIsPinned);
-        Toast.show({
+        AppNotify.show({
           type: 'success',
           text1: 'नोट सहेजा गया',
           text2: 'नया निजी नोट जोड़ दिया गया है।',
@@ -263,7 +263,7 @@ const PoojaDetailScreen = () => {
           onPress: async () => {
             try {
               await deletePersonalNote(noteId);
-              Toast.show({
+              AppNotify.show({
                 type: 'info',
                 text1: 'नोट हटाया गया',
                 text2: 'नोट सफलतापूर्वक हटा दिया गया है।',
@@ -487,14 +487,14 @@ const PoojaDetailScreen = () => {
       if (supported) {
         await Linking.openURL(pdfUrl);
       } else {
-        Toast.show({
+        AppNotify.show({
           type: 'error',
           text1: 'PDF नहीं खुल सका',
           text2: 'कृपया लिंक या डिवाइस सेटिंग जांचें।',
         });
       }
     } catch (err) {
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'त्रुटि',
         text2: 'दस्तावेज़ खोलने में समस्या हुई।',
@@ -692,18 +692,27 @@ const PoojaDetailScreen = () => {
             >
               {contentLabel}
             </Text>
-            <Text
-              style={[
-                styles.contentHighlightBody,
-                {
-                  fontSize: bodySize + 0.5,
-                  lineHeight: (bodySize + 0.5) * 1.55,
-                  color: isDark ? '#F8E6CE' : '#1F2937',
-                },
-              ]}
-            >
-              {pooja.content}
-            </Text>
+            {/<[a-zA-Z][\s\S]*?>/.test(pooja.content) ? (
+              <RichHtmlContent
+                html={pooja.content}
+                baseFontSize={bodySize}
+                isDark={isDark}
+              />
+            ) : (
+              <Text
+                style={[
+                  styles.contentHighlightBody,
+                  {
+                    fontSize: bodySize + 0.5,
+                    lineHeight: (bodySize + 0.5) * 1.55,
+                    color: isDark ? '#F8E6CE' : '#1F2937',
+                    textAlign: extractTextAlign(pooja.content) || 'left',
+                  },
+                ]}
+              >
+                {pooja.content}
+              </Text>
+            )}
           </View>
         ) : null}
 
@@ -1545,28 +1554,27 @@ const PoojaDetailScreen = () => {
   };
 
   return (
-    <TouchableWithoutFeedback onPress={handleScreenTouch}>
-      <View
-        style={[
-          styles.screenContainer,
-          { backgroundColor: isDark ? colors.background : '#FFFFFF' },
-        ]}
-      >
-        <StatusBar
-          barStyle={isDark ? 'light-content' : 'dark-content'}
-          backgroundColor={isDark ? colors.surface : '#FFFFFF'}
-        />
+    <View
+      style={[
+        styles.screenContainer,
+        { backgroundColor: isDark ? colors.background : '#FFFFFF' },
+      ]}
+      onTouchStart={handleScreenTouch}
+    >
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={isDark ? colors.surface : '#FFFFFF'}
+      />
 
-        {/* Persistent top header bar */}
-        {renderHeader()}
+      {/* Persistent top header bar */}
+      {renderHeader()}
 
-        {/* Main Body: Switch between Pooja Details & Personal Notes */}
-        {viewMode === 'detail' ? renderDetailView() : renderNotesView()}
+      {/* Main Body: Switch between Pooja Details & Personal Notes */}
+      {viewMode === 'detail' ? renderDetailView() : renderNotesView()}
 
-        {/* Note Add/Edit Modal */}
-        {renderNoteModal()}
-      </View>
-    </TouchableWithoutFeedback>
+      {/* Note Add/Edit Modal */}
+      {renderNoteModal()}
+    </View>
   );
 };
 

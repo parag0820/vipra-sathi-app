@@ -17,7 +17,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather as Icon } from '@expo/vector-icons';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { RootStackParamList } from '../navigation/AppNavigator';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -197,7 +197,7 @@ const CommunityScreen = () => {
   };
 
   const handlePrivateReply = (msg: ChatMessage) => {
-    Toast.show({
+    AppNotify.show({
       type: 'info',
       text1: `${msg.sender} को निजी संदेश`,
       text2: 'निजी संदेश अनुभाग में चैट शुरू हो गई है',
@@ -206,7 +206,7 @@ const CommunityScreen = () => {
   };
 
   const handleDownloadAttachment = (attachmentName: string) => {
-    Toast.show({
+    AppNotify.show({
       type: 'success',
       text1: 'डाउनलोड शुरू हो गया',
       text2: `${attachmentName} आपके डिवाइस में सहेजा जा रहा है`,
@@ -215,7 +215,7 @@ const CommunityScreen = () => {
 
   const handleAttachOption = (type: string) => {
     setIsAttachModalOpen(false);
-    Toast.show({
+    AppNotify.show({
       type: 'info',
       text1: `${type} चयन`,
       text2: 'फ़ाइल ब्राउज़र खोला जा रहा है...',
@@ -347,7 +347,7 @@ const CommunityScreen = () => {
               style={styles.backBtn}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Icon name="arrow-left" size={20} color="#1F2937" />
+              <Icon name="chevron-left" size={24} color={PRIMARY_MAROON} />
             </TouchableOpacity>
           )}
           <View style={styles.headerTitleCol}>
@@ -507,7 +507,7 @@ const CommunityScreen = () => {
               {/* Mic Icon */}
               <TouchableOpacity
                 style={styles.inputIconBtn}
-                onPress={() => Toast.show({ type: 'info', text1: 'आवाज़ रिकॉर्डिंग', text2: 'बोलकर संदेश भेजें' })}
+                onPress={() => AppNotify.show({ type: 'info', text1: 'आवाज़ रिकॉर्डिंग', text2: 'बोलकर संदेश भेजें' })}
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               >
                 <Icon name="mic" size={17} color={PRIMARY_MAROON} />
@@ -534,7 +534,7 @@ const CommunityScreen = () => {
               key={chat.id}
               style={styles.privateChatItem}
               onPress={() => {
-                Toast.show({
+                AppNotify.show({
                   type: 'info',
                   text1: chat.name,
                   text2: 'सीधा संवाद खुल रहा है...',
@@ -581,7 +581,7 @@ const CommunityScreen = () => {
               style={styles.menuItem}
               onPress={() => {
                 setIsMenuOpen(false);
-                Toast.show({ type: 'info', text1: 'समुदाय नियम', text2: 'कृपया मर्यादा और पवित्रता बनाए रखें' });
+                AppNotify.show({ type: 'info', text1: 'समुदाय नियम', text2: 'कृपया मर्यादा और पवित्रता बनाए रखें' });
               }}
             >
               <Icon name="shield" size={15} color="#374151" style={{ marginRight: 10 }} />
@@ -593,7 +593,7 @@ const CommunityScreen = () => {
               onPress={() => {
                 setIsMenuOpen(false);
                 setMessages(INITIAL_GROUP_MESSAGES);
-                Toast.show({ type: 'success', text1: 'चर्चा ताज़ा की गई' });
+                AppNotify.show({ type: 'success', text1: 'चर्चा ताज़ा की गई' });
               }}
             >
               <Icon name="refresh-cw" size={15} color="#374151" style={{ marginRight: 10 }} />
@@ -604,7 +604,7 @@ const CommunityScreen = () => {
               style={[styles.menuItem, { borderBottomWidth: 0 }]}
               onPress={() => {
                 setIsMenuOpen(false);
-                Toast.show({ type: 'info', text1: 'सूचनाएं सक्रिय हैं' });
+                AppNotify.show({ type: 'info', text1: 'सूचनाएं सक्रिय हैं' });
               }}
             >
               <Icon name="bell" size={15} color="#374151" style={{ marginRight: 10 }} />

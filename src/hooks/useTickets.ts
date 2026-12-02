@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { Ticket, TicketStatus } from '../types/ticket';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { ticketApi } from '../api/ticket';
 import { useAuth } from '../context/AuthContext';
 
@@ -49,7 +49,7 @@ export const useTickets = () => {
       
       setTickets(prev => [addedTicket, ...prev]);
       
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'Ticket Submitted',
         text2: 'Your support ticket has been raised successfully.',
@@ -58,7 +58,7 @@ export const useTickets = () => {
       return newTicket;
     } catch (error) {
       console.error('Failed to add ticket', error);
-      Toast.show({
+      AppNotify.show({
         type: 'error',
         text1: 'Error',
         text2: 'Failed to submit ticket. Please try again.',

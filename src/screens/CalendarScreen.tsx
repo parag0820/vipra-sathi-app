@@ -47,12 +47,19 @@ const STATUS_LABELS_HI: Record<EventStatus, string> = {
   festival: 'पर्व',
 };
 
+const STATUS_ICONS: Record<EventStatus, keyof typeof Icon.glyphMap> = {
+  upcoming: 'clock',
+  done: 'check-circle',
+  cancelled: 'x-circle',
+  festival: 'star',
+};
+
 const CalendarScreen = () => {
   const { isDark, setTheme } = useTheme();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
-  const isHi = i18n.language === 'hi';
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -278,24 +285,48 @@ const CalendarScreen = () => {
                     justifyContent: 'space-between',
                     paddingLeft: 8,
                     paddingRight: 8,
-                    marginTop: 4,
-                    marginBottom: 4,
+                    height: 34,
+                    marginTop: 0,
+                    marginBottom: 0,
                     alignItems: 'center',
                   },
                   monthText: {
-                    fontSize: 15,
+                    fontSize: 14,
                     fontWeight: '700',
                     color: textPrimary,
-                    margin: 4,
+                    margin: 0,
+                  },
+                  dayHeader: {
+                    marginTop: 0,
+                    marginBottom: 1,
+                    width: 30,
+                    fontSize: 10.5,
+                    fontWeight: '600',
+                    textAlign: 'center',
+                    color: textSecondary,
+                  },
+                },
+                'stylesheet.calendar.main': {
+                  week: {
+                    marginTop: 0,
+                    marginBottom: 0,
+                    paddingVertical: 0,
+                    flexDirection: 'row',
+                    justifyContent: 'space-around',
                   },
                 },
                 'stylesheet.day.basic': {
                   base: {
-                    width: 30,
-                    height: 30,
+                    width: 26,
+                    height: 24,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: 6,
+                    borderRadius: 5,
+                  },
+                  text: {
+                    fontSize: 12,
+                    fontWeight: '500',
+                    marginTop: 0,
                   },
                 },
               } as any
@@ -303,59 +334,68 @@ const CalendarScreen = () => {
             style={styles.calendar}
           />
 
-          {/* Compact Legend Row inside Calendar Footer */}
+          {/* Compact Status Legend Chips with Icons */}
           <View style={[styles.legendRow, { borderTopColor: dividerDynamic }]}>
-            {(['upcoming', 'done', 'festival', 'cancelled'] as EventStatus[]).map(status => (
-              <View key={status} style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: STATUS_COLORS[status] }]} />
-                <Text style={[styles.legendLabel, { color: textSecondary }]}>
-                  {isHi ? STATUS_LABELS_HI[status] : status.charAt(0).toUpperCase() + status.slice(1)}
-                </Text>
-              </View>
-            ))}
+            {(['upcoming', 'done', 'festival', 'cancelled'] as EventStatus[]).map(status => {
+              const color = STATUS_COLORS[status];
+              const bg = isDark ? '#252525' : STATUS_BG_LIGHT[status];
+              return (
+                <View key={status} style={[styles.legendChip, { backgroundColor: bg }]}>
+                  <Icon name={STATUS_ICONS[status]} size={11} color={color} />
+                  <Text style={[styles.legendLabel, { color }]}>
+                    {isHi ? STATUS_LABELS_HI[status] : status.charAt(0).toUpperCase() + status.slice(1)}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
         </View>
 
-        {/* Monthly Summary — Inline Non-Card Ribbon Strip */}
+        {/* Monthly Summary — Clean 3-Column Icon Card */}
         <View
           style={[
-            styles.summaryRibbon,
+            styles.summaryCard,
             {
-              backgroundColor: subtleBg,
-              borderTopColor: borderDynamic,
-              borderBottomColor: borderDynamic,
+              backgroundColor: surfaceBg,
+              borderColor: borderDynamic,
             },
           ]}
         >
-          <View style={styles.ribbonItem}>
-            <View style={[styles.ribbonDot, { backgroundColor: accentColor }]} />
-            <Text style={[styles.ribbonLabel, { color: textSecondary }]}>
-              {isHi ? 'कुल' : 'Total'}:
-            </Text>
+          <View style={styles.summaryCol}>
+            <View style={styles.summaryLabelRow}>
+              <Icon name="calendar" size={12} color={accentColor} />
+              <Text style={[styles.ribbonLabel, { color: textSecondary }]}>
+                {isHi ? 'कुल' : 'Total'}
+              </Text>
+            </View>
             <Text style={[styles.ribbonValue, { color: accentColor }]}>
               {monthlyStats.totalBookings}
             </Text>
           </View>
 
-          <View style={[styles.ribbonSep, { backgroundColor: borderDynamic }]} />
+          <View style={[styles.ribbonSep, { backgroundColor: dividerDynamic }]} />
 
-          <View style={styles.ribbonItem}>
-            <View style={[styles.ribbonDot, { backgroundColor: '#DC2626' }]} />
-            <Text style={[styles.ribbonLabel, { color: textSecondary }]}>
-              {isHi ? 'व्यस्त' : 'Busy'}:
-            </Text>
+          <View style={styles.summaryCol}>
+            <View style={styles.summaryLabelRow}>
+              <Icon name="clock" size={12} color="#DC2626" />
+              <Text style={[styles.ribbonLabel, { color: textSecondary }]}>
+                {isHi ? 'व्यस्त' : 'Busy'}
+              </Text>
+            </View>
             <Text style={[styles.ribbonValue, { color: '#DC2626' }]}>
               {monthlyStats.busyDays}
             </Text>
           </View>
 
-          <View style={[styles.ribbonSep, { backgroundColor: borderDynamic }]} />
+          <View style={[styles.ribbonSep, { backgroundColor: dividerDynamic }]} />
 
-          <View style={styles.ribbonItem}>
-            <View style={[styles.ribbonDot, { backgroundColor: '#16A34A' }]} />
-            <Text style={[styles.ribbonLabel, { color: textSecondary }]}>
-              {isHi ? 'खाली' : 'Free'}:
-            </Text>
+          <View style={styles.summaryCol}>
+            <View style={styles.summaryLabelRow}>
+              <Icon name="check-circle" size={12} color="#16A34A" />
+              <Text style={[styles.ribbonLabel, { color: textSecondary }]}>
+                {isHi ? 'खाली' : 'Free'}
+              </Text>
+            </View>
             <Text style={[styles.ribbonValue, { color: '#16A34A' }]}>
               {monthlyStats.freeDays}
             </Text>
@@ -406,8 +446,10 @@ const CalendarScreen = () => {
                     </Text>
                   </View>
 
-                  {/* Status Dot */}
-                  <View style={[styles.eventStatusDot, { backgroundColor: statusColor }]} />
+                  {/* Status Icon Badge */}
+                  <View style={[styles.eventStatusIconBox, { backgroundColor: statusBg }]}>
+                    <Icon name={STATUS_ICONS[event.status]} size={13} color={statusColor} />
+                  </View>
 
                   {/* Main Details Column */}
                   <View style={styles.eventInfoCol}>
@@ -527,68 +569,66 @@ const styles = StyleSheet.create({
   },
   calendarWrapper: {
     marginHorizontal: 14,
-    marginTop: 12,
+    marginTop: 8,
     borderRadius: 12,
     borderWidth: 1,
     overflow: 'hidden',
   },
   calendar: {
-    paddingBottom: 4,
+    paddingBottom: 5,
   },
   legendRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
+    justifyContent: 'space-around',
+    flexWrap: 'wrap',
+    gap: 2,
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderTopWidth: 1,
   },
-  legendItem: {
+  legendChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-  },
-  legendDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    gap: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   legendLabel: {
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 9,
+    fontWeight: '600',
   },
-  summaryRibbon: {
+  summaryCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
+    marginHorizontal: 14,
     marginTop: 12,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  ribbonItem: {
+  summaryCol: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+  },
+  summaryLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-  },
-  ribbonDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    gap: 4,
   },
   ribbonLabel: {
-    fontSize: 11.5,
-    fontWeight: '500',
+    fontSize: 10.5,
+    fontWeight: '600',
   },
   ribbonValue: {
-    fontSize: 12.5,
+    fontSize: 14,
     fontWeight: '800',
   },
   ribbonSep: {
     width: 1,
-    height: 16,
+    height: 24,
   },
   agendaContainer: {
     paddingHorizontal: 14,
@@ -640,10 +680,12 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     fontWeight: '700',
   },
-  eventStatusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+  eventStatusIconBox: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginRight: 9,
   },
   eventInfoCol: {

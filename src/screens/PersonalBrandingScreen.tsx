@@ -21,7 +21,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 
 export interface BrandingData {
   isEnabled: boolean;
@@ -104,7 +104,7 @@ const PersonalBrandingScreen = () => {
       const res = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
       if (res.assets && res.assets.length > 0 && res.assets[0].uri) {
         updateField('logoUri', res.assets[0].uri);
-        Toast.show({ type: 'success', text1: 'लोगो चुना गया' });
+        AppNotify.show({ type: 'success', text1: 'लोगो चुना गया' });
       }
     } catch (e) {
       console.error('Failed to pick logo', e);
@@ -114,7 +114,7 @@ const PersonalBrandingScreen = () => {
   // Remove Logo
   const handleRemoveLogo = () => {
     updateField('logoUri', '');
-    Toast.show({ type: 'info', text1: 'लोगो हटा दिया गया' });
+    AppNotify.show({ type: 'info', text1: 'लोगो हटा दिया गया' });
   };
 
   // Reset to default
@@ -130,7 +130,7 @@ const PersonalBrandingScreen = () => {
           onPress: async () => {
             setBranding(DEFAULT_BRANDING);
             await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_BRANDING));
-            Toast.show({ type: 'info', text1: 'ब्रांडिंग रीसेट हो गई' });
+            AppNotify.show({ type: 'info', text1: 'ब्रांडिंग रीसेट हो गई' });
           },
         },
       ]
@@ -141,14 +141,14 @@ const PersonalBrandingScreen = () => {
   const handleSaveChanges = async () => {
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(branding));
-      Toast.show({
+      AppNotify.show({
         type: 'success',
         text1: 'बदलाव सहेजे गए',
         text2: 'आपकी ब्रांडिंग जानकारी सफलतापूर्वक सहेज ली गई है।',
       });
     } catch (e) {
       console.error('Failed to save branding', e);
-      Toast.show({ type: 'error', text1: 'त्रुटि', text2: 'सहेजने में असमर्थ।' });
+      AppNotify.show({ type: 'error', text1: 'त्रुटि', text2: 'सहेजने में असमर्थ।' });
     }
   };
 
@@ -184,7 +184,7 @@ const PersonalBrandingScreen = () => {
             style={styles.backButton}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <Icon name="chevron-left" size={26} color={maroonColor} />
+            <Icon name="chevron-left" size={24} color={maroonColor} />
           </TouchableOpacity>
 
           <View style={styles.headerTitleGroup}>

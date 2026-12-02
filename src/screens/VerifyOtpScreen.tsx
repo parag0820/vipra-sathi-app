@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, TouchableOpacity } from 'react-native';
 import CustomInput from '../components/CustomInput';
 import CustomButton from '../components/CustomButton';
-import Toast from 'react-native-toast-message';
+import { AppNotify } from '../utils/appNotify';
 import { useAuth } from '../context/AuthContext';
 import { generateMongoObjectId } from '../utils/objectId';
 
@@ -16,7 +16,7 @@ const VerifyOtpScreen = ({ route, navigation }: any) => {
 
   const handleVerify = async () => {
     if (!otp || otp.length < 1) {
-      Toast.show({ type: 'error', text1: 'Validation Error', text2: 'Please enter the OTP' });
+      AppNotify.show({ type: 'error', text1: 'Validation Error', text2: 'Please enter the OTP' });
       return;
     }
 
@@ -25,7 +25,7 @@ const VerifyOtpScreen = ({ route, navigation }: any) => {
     // Simulate network request - accept any OTP
     setTimeout(async () => {
       setVerifying(false);
-      Toast.show({ type: 'success', text1: 'Verified', text2: 'OTP verified successfully' });
+      AppNotify.show({ type: 'success', text1: 'Verified', text2: 'OTP verified successfully' });
       
       const mockUid = generateMongoObjectId();
       await login({
@@ -40,7 +40,7 @@ const VerifyOtpScreen = ({ route, navigation }: any) => {
   };
 
   const handleResend = () => {
-    Toast.show({ type: 'success', text1: 'OTP Resent', text2: `A new OTP has been sent to ${mobile}.` });
+    AppNotify.show({ type: 'success', text1: 'OTP Resent', text2: `A new OTP has been sent to ${mobile}.` });
   }
 
   return (

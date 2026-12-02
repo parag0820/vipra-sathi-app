@@ -49,10 +49,46 @@ export interface UpdatePoojaNotePayload {
   description: string;
 }
 
+export interface PoojaCategory {
+  _id: string;
+  categoryName: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  count?: number;
+}
+
 export interface PoojaCategoryRef {
   _id: string;
   categoryName: string;
   isActive?: boolean;
+}
+
+export interface PoojaSubCategory {
+  _id: string;
+  categoryId: PoojaCategoryRef | string;
+  parentSubCategoryId?: string | null;
+  parentId?: string | null;
+  subCategoryName: string;
+  description?: string;
+  level?: number;
+  sortOrder?: number;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  children?: PoojaSubCategory[];
+  ancestors?: any[];
+  poojaCount?: number;
+}
+
+export interface SubCategoryQueryParams {
+  categoryId?: string;
+  parentSubCategoryId?: string | null;
+  level?: number;
+  isActive?: boolean;
+  search?: string;
+  page?: number;
+  limit?: number;
 }
 
 export interface PoojaSubCategoryRef {
@@ -60,6 +96,8 @@ export interface PoojaSubCategoryRef {
   subCategoryName: string;
   description?: string;
   parentId?: string | null;
+  parentSubCategoryId?: string | null;
+  level?: number;
   sortOrder?: number;
   isActive?: boolean;
 }
