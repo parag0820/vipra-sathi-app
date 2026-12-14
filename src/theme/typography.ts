@@ -3,7 +3,7 @@
  * Keep all screen headers, titles, descriptions, tabs, inputs, and badges consistent across the app.
  */
 export const TYPOGRAPHY = {
-  headerTitle: 16.5,
+  headerTitle: 15.5,
   headerSubtitle: 10.5,
   sectionTitle: 12.5,
   cardTitle: 13,
@@ -16,4 +16,8 @@ export const TYPOGRAPHY = {
   label: 11,
   meta: 10.5,
   micro: 10,
+  detailTitle: 15.5,
+  detailSubtitle: 11.5,
+  detailSectionHeading: 13,
+  detailBody: 12,
 } as const;

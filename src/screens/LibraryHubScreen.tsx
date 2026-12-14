@@ -26,6 +26,7 @@ interface SpiritualCategoryItem {
   defaultDesc: string;
   badgeText: string;
   route: keyof RootStackParamList;
+  routeParams?: any;
   themeColor: string;
   tintBg: string;
   borderColor: string;
@@ -35,6 +36,33 @@ interface SpiritualCategoryItem {
 }
 
 const CATEGORIES: SpiritualCategoryItem[] = [
+  {
+    id: 'mandalam',
+    titleKey: 'spiritual_hub.mandalam_title',
+    defaultTitle: 'मंडलम',
+    descKey: 'spiritual_hub.mandalam_desc',
+    defaultDesc: 'वेदी निर्माण, देव मंडल चित्र एवं स्थापना के विस्तृत निर्देश।',
+    badgeText: 'देव मंडल',
+    route: 'Mandalam',
+    themeColor: '#8B1D1D',
+    tintBg: '#FFF0ED',
+    borderColor: '#FEE2E2',
+    imageSource: require('../assets/images/lotus_pooja.png'),
+  },
+  {
+    id: 'sankalpam',
+    titleKey: 'spiritual_hub.sankalpam_title',
+    defaultTitle: 'संकल्पम',
+    descKey: 'spiritual_hub.sankalpam_desc',
+    defaultDesc: 'दैनिक पूजा, अनुष्ठान एवं विशेष पर्व हेतु प्रामाणिक संकल्प।',
+    badgeText: 'संकल्प विधि',
+    route: 'SacredSection',
+    routeParams: { section: 'sankalp' },
+    themeColor: '#8B1D1D',
+    tintBg: '#FFF0ED',
+    borderColor: '#FEE2E2',
+    imageSource: require('../assets/images/lotus_pooja.png'),
+  },
   {
     id: 'pooja',
     titleKey: 'spiritual_hub.pooja_title',
@@ -59,7 +87,7 @@ const CATEGORIES: SpiritualCategoryItem[] = [
     themeColor: '#8B1D1D',
     tintBg: '#FFF0ED',
     borderColor: '#FEE2E2',
-    imageSource: require('../assets/images/stotram.png'),
+    imageSource: require('../assets/images/lotus_pooja.png'),
   },
   {
     id: 'aarti',
@@ -72,7 +100,21 @@ const CATEGORIES: SpiritualCategoryItem[] = [
     themeColor: '#8B1D1D',
     tintBg: '#FFF0ED',
     borderColor: '#FEE2E2',
-    imageSource: require('../assets/images/icn_12.png'),
+    imageSource: require('../assets/images/lotus_pooja.png'),
+  },
+  {
+    id: 'pushpanjali',
+    titleKey: 'spiritual_hub.pushpanjali_title',
+    defaultTitle: 'पुष्पांजलि',
+    descKey: 'spiritual_hub.pushpanjali_desc',
+    defaultDesc: 'मंत्रपुष्पांजलि, स्तुति एवं पुष्प अर्पण विधि संग्रह।',
+    badgeText: 'पुष्प अर्पण',
+    route: 'SacredSection',
+    routeParams: { section: 'pushpanjali' },
+    themeColor: '#8B1D1D',
+    tintBg: '#FFF0ED',
+    borderColor: '#FEE2E2',
+    imageSource: require('../assets/images/lotus_pooja.png'),
   },
   {
     id: 'samagri',
@@ -85,8 +127,7 @@ const CATEGORIES: SpiritualCategoryItem[] = [
     themeColor: '#8B1D1D',
     tintBg: '#FFF0ED',
     borderColor: '#FEE2E2',
-    iconName: 'basket-outline',
-    vectorFamily: 'material',
+    imageSource: require('../assets/images/lotus_pooja.png'),
   },
   {
     id: 'hawan',
@@ -99,19 +140,29 @@ const CATEGORIES: SpiritualCategoryItem[] = [
     themeColor: '#8B1D1D',
     tintBg: '#FFF0ED',
     borderColor: '#FEE2E2',
-    imageSource: require('../assets/images/hawan.png'),
+    imageSource: require('../assets/images/lotus_pooja.png'),
+  },
+  {
+    id: 'dhyanam',
+    titleKey: 'spiritual_hub.dhyanam_title',
+    defaultTitle: 'ध्यानमं',
+    descKey: 'spiritual_hub.dhyanam_desc',
+    defaultDesc: 'ध्यान श्लोक, स्तुति एवं प्रातःकालीन प्रार्थना संग्रह।',
+    badgeText: 'ध्यान व प्रार्थना',
+    route: 'SacredSection',
+    routeParams: { section: 'prathna' },
+    themeColor: '#8B1D1D',
+    tintBg: '#FFF0ED',
+    borderColor: '#FEE2E2',
+    imageSource: require('../assets/images/lotus_pooja.png'),
   },
 ];
 
 const LibraryHubScreen: React.FC = () => {
-  const { isDark, setTheme } = useTheme();
+  const { isDark } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-
-  const toggleTheme = () => {
-    setTheme(isDark ? 'light' : 'dark');
-  };
 
   return (
     <View style={[styles.container, { backgroundColor: isDark ? '#121212' : '#F9FAFB' }]}>
@@ -143,15 +194,6 @@ const LibraryHubScreen: React.FC = () => {
             </Text>
           </View>
         </View>
-
-        <TouchableOpacity
-          style={[styles.themeBtn, { backgroundColor: isDark ? '#2D2D2D' : '#FFF0ED' }]}
-          onPress={toggleTheme}
-          activeOpacity={0.7}
-          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        >
-          <Icon name={isDark ? 'sun' : 'moon'} size={16} color="#8B1D1D" />
-        </TouchableOpacity>
       </View>
 
       {/* Main List Content */}
@@ -189,7 +231,7 @@ const LibraryHubScreen: React.FC = () => {
             <TouchableOpacity
               key={item.id}
               activeOpacity={0.75}
-              onPress={() => navigation.navigate(item.route as any)}
+              onPress={() => navigation.navigate(item.route as any, item.routeParams)}
               style={[
                 styles.categoryCard,
                 {
@@ -334,14 +376,6 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     color: '#6B7280',
     marginTop: 2,
-  },
-  themeBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
   },
   content: {
     padding: 14,

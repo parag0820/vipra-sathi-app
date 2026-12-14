@@ -13,6 +13,7 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../theme/ThemeContext';
+import { TYPOGRAPHY } from '../theme/typography';
 import AudioPlayerUI from '../components/AudioPlayerUI';
 import RichHtmlContent from '../components/RichHtmlContent';
 import { stotramSubCategoryApi } from '../api/stotram';
@@ -74,7 +75,7 @@ const StotramDetailScreen: React.FC = () => {
   const textPrimary = isDark ? '#F8E6CE' : '#1C1917';
   const textSecondary = isDark ? '#9CA3AF' : '#78716C';
 
-  const baseFontSize = Math.max(11, 13 + fontSizeOffset);
+  const baseFontSize = Math.max(10.5, TYPOGRAPHY.detailBody + fontSizeOffset);
 
   // Display title & category
   const displayTitle = useMemo(() => {
@@ -366,7 +367,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   headerTitle: {
-    fontSize: 15.5,
+    fontSize: TYPOGRAPHY.headerTitle,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -483,12 +484,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: TYPOGRAPHY.detailTitle,
     fontWeight: '700',
     textAlign: 'center',
   },
   cardSubtitle: {
-    fontSize: 11,
+    fontSize: TYPOGRAPHY.detailSubtitle,
     marginTop: 3,
     textAlign: 'center',
   },

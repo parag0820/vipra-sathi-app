@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../theme/ThemeContext';
+import { TYPOGRAPHY } from '../theme/typography';
 import AudioPlayerUI from '../components/AudioPlayerUI';
 import RichHtmlContent from '../components/RichHtmlContent';
 import { hawanApi } from '../api/hawan';
@@ -78,7 +79,7 @@ const HawanDetailScreen: React.FC = () => {
   const textPrimary = isDark ? '#F3F4F6' : '#1C1917';
   const textSecondary = isDark ? '#9CA3AF' : '#78716C';
 
-  const baseFontSize = Math.max(11, 13 + fontSizeOffset);
+  const baseFontSize = Math.max(10.5, TYPOGRAPHY.detailBody + fontSizeOffset);
 
   const categoryName = useMemo(() => {
     if (!content?.categoryId) return '';
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   headerTitle: {
-    fontSize: 15.5,
+    fontSize: TYPOGRAPHY.headerTitle,
     fontWeight: '700',
     letterSpacing: -0.2,
   },
@@ -389,11 +390,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   cardTitle: {
-    fontSize: 15,
+    fontSize: TYPOGRAPHY.detailTitle,
     fontWeight: '700',
   },
   cardSubtitle: {
-    fontSize: 11.5,
+    fontSize: TYPOGRAPHY.detailSubtitle,
     fontWeight: '600',
     marginTop: 2,
   },

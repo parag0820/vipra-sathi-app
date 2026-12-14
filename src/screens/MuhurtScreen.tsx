@@ -5,7 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Dimensions,
+  TextInput,
   Modal,
   FlatList,
   StatusBar,
@@ -14,18 +14,37 @@ import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import Svg, { Circle, Line, Text as SvgText, Path, G } from 'react-native-svg';
+import DatePicker from 'react-native-date-picker';
+import { CalendarDateModal } from '../components/CalendarDateModal';
 import { useTheme } from '../theme/ThemeContext';
-
-const { width } = Dimensions.get('window');
-const CHART_SIZE = Math.min(width * 0.88, 330);
-const RADIUS = CHART_SIZE / 2;
-const CENTER = RADIUS;
 
 const PRIMARY_MAROON = '#8B1D1D';
 
 type TabType = 'din' | 'muhurat' | 'choghadiya' | 'hora' | 'lagna';
-type SubTabType = 'muhurat' | 'choghadiya' | 'hora' | 'lagna' | 'time';
+type CalcMode = 'birth' | 'rashi';
+
+interface RashiItem {
+  id: string;
+  name: { en: string; hi: string };
+  lord: { en: string; hi: string };
+  nakshatra: { en: string; hi: string };
+  direction: { en: string; hi: string };
+}
+
+const RASHI_LIST: RashiItem[] = [
+  { id: 'mesha', name: { en: 'Mesha (Aries)', hi: 'मेष' }, lord: { en: 'Mars', hi: 'मंगल' }, nakshatra: { en: 'Ashwini / Bharani', hi: 'अश्विनी / भरणी' }, direction: { en: 'East', hi: 'पूर्व' } },
+  { id: 'vrishabha', name: { en: 'Vrishabha (Taurus)', hi: 'वृषभ' }, lord: { en: 'Venus', hi: 'शुक्र' }, nakshatra: { en: 'Rohini / Mrigashira', hi: 'रोहिणी / मृगशिरा' }, direction: { en: 'South-East', hi: 'आग्नेय' } },
+  { id: 'mithuna', name: { en: 'Mithuna (Gemini)', hi: 'मिथुन' }, lord: { en: 'Mercury', hi: 'बुध' }, nakshatra: { en: 'Ardra / Punarvasu', hi: 'आर्द्रा / पुनर्वसु' }, direction: { en: 'West', hi: 'पश्चिम' } },
+  { id: 'karka', name: { en: 'Karka (Cancer)', hi: 'कर्क' }, lord: { en: 'Moon', hi: 'चंद्र' }, nakshatra: { en: 'Pushya / Ashlesha', hi: 'पुष्य / आश्लेषा' }, direction: { en: 'North', hi: 'उत्तर' } },
+  { id: 'simha', name: { en: 'Simha (Leo)', hi: 'सिंह' }, lord: { en: 'Sun', hi: 'सूर्य' }, nakshatra: { en: 'Magha / Purva Phalguni', hi: 'मघा / पूर्वाफाल्गुनी' }, direction: { en: 'East', hi: 'पूर्व' } },
+  { id: 'kanya', name: { en: 'Kanya (Virgo)', hi: 'कन्या' }, lord: { en: 'Mercury', hi: 'बुध' }, nakshatra: { en: 'Hasta / Chitra', hi: 'हस्त / चित्रा' }, direction: { en: 'South', hi: 'दक्षिण' } },
+  { id: 'tula', name: { en: 'Tula (Libra)', hi: 'तुला' }, lord: { en: 'Venus', hi: 'शुक्र' }, nakshatra: { en: 'Swati / Vishakha', hi: 'स्वाती / विशाखा' }, direction: { en: 'West', hi: 'पश्चिम' } },
+  { id: 'vrishchika', name: { en: 'Vrishchika (Scorpio)', hi: 'वृश्चिक' }, lord: { en: 'Mars', hi: 'मंगल' }, nakshatra: { en: 'Anuradha / Jyeshtha', hi: 'अनुराधा / ज्येष्ठा' }, direction: { en: 'North', hi: 'उत्तर' } },
+  { id: 'dhanu', name: { en: 'Dhanu (Sagittarius)', hi: 'धनु' }, lord: { en: 'Jupiter', hi: 'बृहस्पति' }, nakshatra: { en: 'Mula / Purva Ashadha', hi: 'मूल / पूर्वाषाढ़ा' }, direction: { en: 'North-East', hi: 'ईशान' } },
+  { id: 'makara', name: { en: 'Makara (Capricorn)', hi: 'मकर' }, lord: { en: 'Saturn', hi: 'शनि' }, nakshatra: { en: 'Shravana / Dhanishta', hi: 'श्रवण / धनिष्ठा' }, direction: { en: 'South', hi: 'दक्षिण' } },
+  { id: 'kumbha', name: { en: 'Kumbha (Aquarius)', hi: 'कुम्भ' }, lord: { en: 'Saturn', hi: 'शनि' }, nakshatra: { en: 'Shatabhisha / Purva Bhadra', hi: 'शतभिषा / पूर्वाभाद्रपद' }, direction: { en: 'West', hi: 'पश्चिम' } },
+  { id: 'meena', name: { en: 'Meena (Pisces)', hi: 'मीन' }, lord: { en: 'Jupiter', hi: 'बृहस्पति' }, nakshatra: { en: 'Uttara Bhadra / Revati', hi: 'उत्तराभाद्रपद / रेवती' }, direction: { en: 'North-East', hi: 'ईशान' } },
+];
 
 interface OptionItem {
   id: string;
@@ -144,7 +163,20 @@ const MuhurtScreen = () => {
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [activeTab, setActiveTab] = useState<TabType>('din');
-  const [activeSubTab, setActiveSubTab] = useState<SubTabType>('lagna');
+
+  // Personalized Din / Muhurat Calculator State
+  const [calcMode, setCalcMode] = useState<CalcMode>('birth');
+  const [personName, setPersonName] = useState('');
+  const [birthDate, setBirthDate] = useState<Date | null>(null);
+  const [birthTime, setBirthTime] = useState('08:30');
+  const [birthLocation, setBirthLocation] = useState('');
+  const [selectedRashi, setSelectedRashi] = useState<RashiItem>(RASHI_LIST[0]);
+  const [eventDate, setEventDate] = useState<Date>(new Date());
+  const [dateModalTarget, setDateModalTarget] = useState<'dob' | 'event' | null>(null);
+  const [timeModalOpen, setTimeModalOpen] = useState(false);
+  const [rashiModalOpen, setRashiModalOpen] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [calcSeed, setCalcSeed] = useState<number | null>(null);
 
   // Search Filter State (One-line compact arrangement above date)
   const [selectedWork, setSelectedWork] = useState<OptionItem>(WORK_TYPES[0]);
@@ -179,43 +211,99 @@ const MuhurtScreen = () => {
     [isHi],
   );
 
-  const SUB_TABS = useMemo(
-    () => [
-      { id: 'muhurat', label: isHi ? 'मुहूर्त' : 'Muhurat' },
-      { id: 'choghadiya', label: isHi ? 'चौघड़िया' : 'Choghadiya' },
-      { id: 'hora', label: isHi ? 'होरा' : 'Hora' },
-      { id: 'lagna', label: isHi ? 'लग्न' : 'Lagna' },
-      { id: 'time', label: isHi ? 'समय' : 'Time' },
-    ],
-    [isHi],
-  );
+  const formatDateDisplay = (d: Date) =>
+    d.toLocaleDateString(isHi ? 'hi-IN' : 'en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
 
-  const chartTheme = {
-    bg: '#380612',
-    lines: '#FCE4E8',
-    highlightBg: 'rgba(252, 228, 232, 0.28)',
-    green: 'rgba(34, 197, 94, 0.7)',
-    red: 'rgba(239, 68, 68, 0.7)',
-    darkWedge: 'rgba(0, 0, 0, 0.35)',
+  const handleCalculateMuhurat = () => {
+    if (calcMode === 'birth' && !personName.trim() && !birthDate) {
+      setFormError(
+        isHi
+          ? 'कृपया नाम या जन्म तिथि दर्ज करें।'
+          : 'Please enter a name or select Date of Birth.',
+      );
+      return;
+    }
+    setFormError(null);
+    const seedStr = [
+      selectedWork.id,
+      calcMode,
+      personName.trim().toLowerCase(),
+      birthDate ? birthDate.toISOString().slice(0, 10) : '',
+      birthTime,
+      birthLocation.trim().toLowerCase(),
+      selectedRashi.id,
+      eventDate.toISOString().slice(0, 10),
+      selectedLocation.id,
+    ].join('|');
+    let hash = 0;
+    for (let i = 0; i < seedStr.length; i++) {
+      hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
+    }
+    setCalcSeed(hash);
   };
 
-  const prahars = [
-    { name: isHi ? 'पूर्वाह्न' : 'Purvahn', start: 6, end: 9 },
-    { name: isHi ? 'मध्याह्न' : 'Madhyahn', start: 9, end: 12 },
-    { name: isHi ? 'अपराह्न' : 'Aparahn', start: 12, end: 15 },
-    { name: isHi ? 'सायंकाल' : 'Sayankal', start: 15, end: 18 },
-    { name: isHi ? 'प्रदोष' : 'Pradosh', start: 18, end: 21 },
-    { name: isHi ? 'निशीथ' : 'Nisheeth', start: 21, end: 24 },
-    { name: isHi ? 'त्रियामा' : 'Triyama', start: 24, end: 27 },
-    { name: isHi ? 'उषा' : 'Usha', start: 27, end: 30 },
-  ];
+  const calculatedResult = useMemo(() => {
+    if (calcSeed === null) return null;
+    const rashi =
+      calcMode === 'rashi'
+        ? selectedRashi
+        : RASHI_LIST[calcSeed % RASHI_LIST.length];
+    const score = 74 + (calcSeed % 23); // 74% - 96%
+    const isExcellent = score >= 85;
+    const tarabalaList = isHi
+      ? ['अति मित्र (उत्तम)', 'संपत् (शुभ)', 'क्षेम (मंगलकारी)', 'साधक (सिद्धिदायक)']
+      : ['Ati Mitra (Excellent)', 'Sampat (Prosperous)', 'Kshema (Auspicious)', 'Sadhaka (Fruitful)'];
+    const chandrabalaList = isHi
+      ? ['शुभ (11वां चंद्र)', 'उत्तम (3रा चंद्र)', 'अनुकूल (6ठा चंद्र)', 'श्रेष्ठ (10वां चंद्र)']
+      : ['Shubh (11th Moon)', 'Uttam (3rd Moon)', 'Anukul (6th Moon)', 'Shreshtha (10th Moon)'];
+    const windows = [
+      { label: isHi ? 'प्रातः अमृत वेला' : 'Morning Amrit', time: '07:18 - 09:24' },
+      { label: isHi ? 'अभिजित मुहूर्त' : 'Abhijit Muhurat', time: '11:54 - 12:43' },
+      { label: isHi ? 'सायंकाल शुभ लग्न' : 'Evening Shubh Lagna', time: '16:49 - 18:18' },
+    ];
+    return {
+      personLabel: personName.trim() || (isHi ? 'यजमान' : 'Yajman'),
+      eventLabel: selectedWork.name[isHi ? 'hi' : 'en'],
+      locationLabel:
+        (calcMode === 'birth' && birthLocation.trim()) ||
+        selectedLocation.name[isHi ? 'hi' : 'en'],
+      eventDateLabel: formatDateDisplay(eventDate),
+      rashiName: rashi.name[isHi ? 'hi' : 'en'],
+      rashiLord: rashi.lord[isHi ? 'hi' : 'en'],
+      nakshatra: rashi.nakshatra[isHi ? 'hi' : 'en'],
+      direction: rashi.direction[isHi ? 'hi' : 'en'],
+      score,
+      isExcellent,
+      statusText: isExcellent
+        ? isHi ? 'अति शुभ मुहूर्त' : 'Highly Auspicious'
+        : isHi ? 'शुभ एवं अनुकूल' : 'Auspicious & Favorable',
+      tarabala: tarabalaList[calcSeed % tarabalaList.length],
+      chandrabala: chandrabalaList[(calcSeed >> 2) % chandrabalaList.length],
+      windows,
+      avoidTime: '10:48 - 12:18',
+    };
+  }, [
+    calcSeed,
+    calcMode,
+    selectedRashi,
+    personName,
+    selectedWork,
+    birthLocation,
+    selectedLocation,
+    eventDate,
+    isHi,
+  ]);
 
   const searchResults = useMemo(() => {
     const workName = selectedWork.name[isHi ? 'hi' : 'en'];
     return [
       {
         date: isHi ? '12 नवंबर 2026, गुरुवार' : '12 Nov 2026, Thursday',
-        time: '07:15 AM - 09:45 AM',
+        time: '07:15 - 09:45',
         type: `${workName} ${isHi ? 'हेतु शुभ मुहूर्त (अभिजित)' : 'Muhurat (Abhijit)'}`,
         badge: isHi ? 'उत्तम' : 'Excellent',
         badgeColor: '#047857',
@@ -223,7 +311,7 @@ const MuhurtScreen = () => {
       },
       {
         date: isHi ? '18 नवंबर 2026, बुधवार' : '18 Nov 2026, Wednesday',
-        time: '10:30 AM - 12:15 PM',
+        time: '10:30 - 12:15',
         type: `${workName} ${isHi ? 'हेतु लग्न मुहूर्त (अमृत)' : 'Muhurat (Amrut)'}`,
         badge: isHi ? 'शुभ' : 'Auspicious',
         badgeColor: '#1D4ED8',
@@ -231,7 +319,7 @@ const MuhurtScreen = () => {
       },
       {
         date: isHi ? '25 नवंबर 2026, बुधवार' : '25 Nov 2026, Wednesday',
-        time: '06:30 AM - 08:00 AM',
+        time: '06:30 - 08:00',
         type: `${workName} ${isHi ? 'हेतु अमृत मुहूर्त' : 'Muhurat (Amrut)'}`,
         badge: isHi ? 'शुभ' : 'Auspicious',
         badgeColor: '#1D4ED8',
@@ -263,213 +351,6 @@ const MuhurtScreen = () => {
 
   const goToToday = () => {
     setCurrentDate(new Date());
-  };
-
-  const getStatusFillColor = (type: string, isCurrent: boolean) => {
-    if (type === 'shubh') return chartTheme.green;
-    if (type === 'ashubh') return chartTheme.red;
-    return isCurrent ? chartTheme.highlightBg : chartTheme.darkWedge;
-  };
-
-  const timeToAngle = (time: number) => {
-    return (time - 6) * 15 - 90;
-  };
-
-  const drawChartSegments = () => {
-    let segments: any[] = [];
-    if (activeSubTab === 'choghadiya') {
-      segments = [...muhuratData.choghadiya.day, ...muhuratData.choghadiya.night];
-    } else if (activeSubTab !== 'time') {
-      segments = (muhuratData as any)[activeSubTab] || [];
-    }
-
-    const innerRad = RADIUS * 0.15;
-    const outerRad = RADIUS * 0.65;
-
-    return segments.map((seg, i) => {
-      const startAngle = timeToAngle(seg.start) * (Math.PI / 180);
-      const endAngle = timeToAngle(seg.end) * (Math.PI / 180);
-      const isCurrent = !!seg.current;
-      const color = getStatusFillColor(seg.type, isCurrent);
-
-      const x1Inner = CENTER + innerRad * Math.cos(startAngle);
-      const y1Inner = CENTER + innerRad * Math.sin(startAngle);
-      const x2Inner = CENTER + innerRad * Math.cos(endAngle);
-      const y2Inner = CENTER + innerRad * Math.sin(endAngle);
-
-      const x1Outer = CENTER + outerRad * Math.cos(startAngle);
-      const y1Outer = CENTER + outerRad * Math.sin(startAngle);
-      const x2Outer = CENTER + outerRad * Math.cos(endAngle);
-      const y2Outer = CENTER + outerRad * Math.sin(endAngle);
-
-      const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
-
-      const d = [
-        `M ${x1Inner} ${y1Inner}`,
-        `L ${x1Outer} ${y1Outer}`,
-        `A ${outerRad} ${outerRad} 0 ${largeArc} 1 ${x2Outer} ${y2Outer}`,
-        `L ${x2Inner} ${y2Inner}`,
-        `A ${innerRad} ${innerRad} 0 ${largeArc} 0 ${x1Inner} ${y1Inner}`,
-        'Z',
-      ].join(' ');
-
-      const midAngle = startAngle + (endAngle - startAngle) / 2;
-      const textRad = outerRad - (outerRad - innerRad) / 2;
-      const textX = CENTER + textRad * Math.cos(midAngle);
-      const textY = CENTER + textRad * Math.sin(midAngle);
-
-      let rotation = (midAngle * 180) / Math.PI;
-      if (rotation > 90 && rotation < 270) {
-        rotation += 180;
-      }
-
-      return (
-        <G key={i}>
-          <Path
-            d={d}
-            fill={color}
-            stroke={chartTheme.lines}
-            strokeWidth={0.5}
-            opacity={isCurrent ? 1 : 0.75}
-          />
-          <G transform={`translate(${textX}, ${textY}) rotate(${rotation})`}>
-            <SvgText
-              fill={chartTheme.lines}
-              fontSize="11"
-              textAnchor="middle"
-              alignmentBaseline="middle"
-            >
-              {seg.name}
-            </SvgText>
-          </G>
-        </G>
-      );
-    });
-  };
-
-  const draw24HourLabels = () => {
-    const r = RADIUS * 0.72;
-    const hours = [
-      { t: 6, l: '6AM' },
-      { t: 9, l: '9AM' },
-      { t: 12, l: '12PM' },
-      { t: 15, l: '3PM' },
-      { t: 18, l: '6PM' },
-      { t: 21, l: '9PM' },
-      { t: 24, l: '12AM' },
-      { t: 27, l: '3AM' },
-    ];
-    return hours.map((h, i) => {
-      const angle = timeToAngle(h.t) * (Math.PI / 180);
-      const x = CENTER + r * Math.cos(angle);
-      const y = CENTER + r * Math.sin(angle);
-      return (
-        <SvgText
-          key={`hr-${i}`}
-          x={x}
-          y={y}
-          fill={chartTheme.lines}
-          fontSize="10"
-          textAnchor="middle"
-          alignmentBaseline="middle"
-        >
-          {h.l}
-        </SvgText>
-      );
-    });
-  };
-
-  const drawPrahars = () => {
-    const r = RADIUS * 0.84;
-    return prahars.map((p, i) => {
-      const midHour = p.start + (p.end - p.start) / 2;
-      const angle = timeToAngle(midHour) * (Math.PI / 180);
-      const x = CENTER + r * Math.cos(angle);
-      const y = CENTER + r * Math.sin(angle);
-
-      let rotation = (angle * 180) / Math.PI;
-      if (rotation > 90 && rotation < 270) {
-        rotation += 180;
-      }
-
-      return (
-        <G key={`pr-${i}`} transform={`translate(${x}, ${y}) rotate(${rotation})`}>
-          <SvgText
-            fill={chartTheme.lines}
-            fontSize="10.5"
-            textAnchor="middle"
-            alignmentBaseline="middle"
-          >
-            {p.name}
-          </SvgText>
-        </G>
-      );
-    });
-  };
-
-  const drawGhatiTicks = () => {
-    const ticks = [];
-    const rOuter = RADIUS * 0.98;
-    const rInnerShort = RADIUS * 0.95;
-    const rInnerLong = RADIUS * 0.93;
-    const rText = RADIUS * 0.91;
-    for (let i = 0; i < 60; i++) {
-      const angle = (i * 6 - 90) * (Math.PI / 180);
-      const isFive = i % 5 === 0;
-      const x1 = CENTER + rOuter * Math.cos(angle);
-      const y1 = CENTER + rOuter * Math.sin(angle);
-      const x2 = CENTER + (isFive ? rInnerLong : rInnerShort) * Math.cos(angle);
-      const y2 = CENTER + (isFive ? rInnerLong : rInnerShort) * Math.sin(angle);
-
-      ticks.push(
-        <Line
-          key={`t-${i}`}
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
-          stroke={chartTheme.lines}
-          strokeWidth={isFive ? 1 : 0.5}
-        />,
-      );
-
-      if (isFive) {
-        const tx = CENTER + rText * Math.cos(angle);
-        const ty = CENTER + rText * Math.sin(angle);
-        let rotation = (angle * 180) / Math.PI;
-        if (rotation > 90 && rotation < 270) {
-          rotation += 180;
-        }
-        ticks.push(
-          <G key={`tt-${i}`} transform={`translate(${tx}, ${ty}) rotate(${rotation})`}>
-            <SvgText
-              fill={chartTheme.lines}
-              fontSize="7.5"
-              textAnchor="middle"
-              alignmentBaseline="middle"
-            >
-              {i < 10 ? `0${i}` : i}
-            </SvgText>
-          </G>,
-        );
-      }
-    }
-    return ticks;
-  };
-
-  const drawCenterHand = () => {
-    const currentAngle = timeToAngle(17.5) * (Math.PI / 180);
-    const rHand = RADIUS * 0.65;
-    const x = CENTER + rHand * Math.cos(currentAngle);
-    const y = CENTER + rHand * Math.sin(currentAngle);
-
-    return (
-      <G>
-        <Circle cx={CENTER} cy={CENTER} r="4" fill={chartTheme.lines} />
-        <Line x1={CENTER} y1={CENTER} x2={x} y2={y} stroke={chartTheme.lines} strokeWidth="2" />
-        <Circle cx={x} cy={y} r="2" fill={chartTheme.lines} />
-      </G>
-    );
   };
 
   const renderListItem = (item: any, index: number, totalLength: number) => {
@@ -556,170 +437,408 @@ const MuhurtScreen = () => {
   const renderTabContent = () => {
     if (activeTab === 'din') {
       return (
-        <View style={[styles.chartCard, { backgroundColor: chartTheme.bg, borderColor: '#5C1D26' }]}>
-          <View style={styles.chartHeaderRow}>
-            <View style={styles.chartHeaderPill}>
-              <MaterialCommunityIcons name="clock-outline" size={13} color={chartTheme.lines} />
-              <Text style={styles.chartHeaderTitle}>
-                {isHi ? '24 घंटे का अहोरात्र चक्र' : '24-Hour Ahoratra Wheel'}
-              </Text>
+        <View style={styles.listContainer}>
+          {/* Personalized Muhurat & Rashi Calculator Form */}
+          <View style={[styles.calcCard, { backgroundColor: cardBg, borderColor: borderCol }]}>
+            <View style={styles.calcHeaderRow}>
+              <View style={[styles.calcIconCircle, { backgroundColor: roseBg }]}>
+                <MaterialCommunityIcons name="star-four-points-outline" size={16} color={accentColor} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.calcTitle, { color: textPrimary }]}>
+                  {isHi ? 'व्यक्तिगत मुहूर्त एवं राशि गणना' : 'Personalized Muhurat Calculator'}
+                </Text>
+                <Text style={[styles.calcSubtitle, { color: textMuted }]}>
+                  {isHi
+                    ? 'गृह प्रवेश, विवाह या राशि/जन्म विवरण से शुभ समय जानें'
+                    : 'Calculate auspicious timings by event, Rashi, or birth details'}
+                </Text>
+              </View>
             </View>
-          </View>
 
-          <View style={styles.chartContainer}>
-            <Svg width={CHART_SIZE} height={CHART_SIZE} viewBox={`0 0 ${CHART_SIZE} ${CHART_SIZE}`}>
-              <Circle
-                cx={CENTER}
-                cy={CENTER}
-                r={RADIUS * 0.98}
-                stroke={chartTheme.lines}
-                strokeWidth="1"
-                fill="none"
-              />
-              <Circle
-                cx={CENTER}
-                cy={CENTER}
-                r={RADIUS * 0.9}
-                stroke={chartTheme.lines}
-                strokeWidth="0.5"
-                fill="none"
-              />
-              <Circle
-                cx={CENTER}
-                cy={CENTER}
-                r={RADIUS * 0.78}
-                stroke={chartTheme.lines}
-                strokeWidth="0.5"
-                fill="none"
-              />
-              <Circle
-                cx={CENTER}
-                cy={CENTER}
-                r={RADIUS * 0.65}
-                stroke={chartTheme.lines}
-                strokeWidth="0.5"
-                fill="none"
-              />
-              <Circle
-                cx={CENTER}
-                cy={CENTER}
-                r={RADIUS * 0.15}
-                stroke={chartTheme.lines}
-                strokeWidth="0.5"
-                fill="none"
-              />
+            {/* Event / Work Selector */}
+            <Text style={[styles.fieldLabel, { color: textMuted }]}>
+              {isHi ? 'संस्कार / कार्य प्रकार' : 'Event / Muhurat Type'}
+            </Text>
+            <TouchableOpacity
+              style={[styles.selectBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+              onPress={() => setActivePicker('work')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.selectBoxLeft}>
+                <Icon name="check-circle" size={14} color={accentColor} />
+                <Text style={[styles.selectBoxText, { color: textPrimary }]}>
+                  {selectedWork.name[isHi ? 'hi' : 'en']}
+                </Text>
+              </View>
+              <Icon name="chevron-down" size={15} color={textMuted} />
+            </TouchableOpacity>
 
-              {[...Array(8)].map((_, i) => {
-                const angle = (i * 45 - 90) * (Math.PI / 180);
-                const x1 = CENTER + RADIUS * 0.15 * Math.cos(angle);
-                const y1 = CENTER + RADIUS * 0.15 * Math.sin(angle);
-                const x2 = CENTER + RADIUS * 0.98 * Math.cos(angle);
-                const y2 = CENTER + RADIUS * 0.98 * Math.sin(angle);
-                return (
-                  <Line
-                    key={`hrl-${i}`}
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke={chartTheme.lines}
-                    strokeWidth="0.3"
-                    opacity={0.5}
-                  />
-                );
-              })}
+            {/* Mode Toggle: By Birth Details vs By Rashi */}
+            <Text style={[styles.fieldLabel, { color: textMuted }]}>
+              {isHi ? 'गणना का आधार' : 'Calculation Method'}
+            </Text>
+            <View style={[styles.modeToggleWrap, { backgroundColor: subtleBg, borderColor: borderCol }]}>
+              <TouchableOpacity
+                style={[
+                  styles.modeBtn,
+                  calcMode === 'birth' && { backgroundColor: PRIMARY_MAROON },
+                ]}
+                onPress={() => {
+                  setCalcMode('birth');
+                  setFormError(null);
+                }}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.modeBtnText,
+                    { color: calcMode === 'birth' ? '#FFFFFF' : textMuted },
+                  ]}
+                >
+                  {isHi ? 'नाम व जन्म विवरण' : 'Name, DOB & Time'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modeBtn,
+                  calcMode === 'rashi' && { backgroundColor: PRIMARY_MAROON },
+                ]}
+                onPress={() => {
+                  setCalcMode('rashi');
+                  setFormError(null);
+                }}
+                activeOpacity={0.8}
+              >
+                <Text
+                  style={[
+                    styles.modeBtnText,
+                    { color: calcMode === 'rashi' ? '#FFFFFF' : textMuted },
+                  ]}
+                >
+                  {isHi ? 'राशि से' : 'By Rashi'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
-              {drawGhatiTicks()}
-              {drawPrahars()}
-              {draw24HourLabels()}
-              {drawChartSegments()}
-              {drawCenterHand()}
+            {/* Name Input */}
+            <Text style={[styles.fieldLabel, { color: textMuted }]}>
+              {isHi ? 'यजमान / व्यक्ति का नाम' : 'Person Name'}
+            </Text>
+            <TextInput
+              style={[
+                styles.textInput,
+                { backgroundColor: subtleBg, borderColor: borderCol, color: textPrimary },
+              ]}
+              value={personName}
+              onChangeText={(txt) => {
+                setPersonName(txt);
+                if (formError) setFormError(null);
+              }}
+              placeholder={isHi ? 'जैसे: राजेश शर्मा' : 'e.g. Rajesh Sharma'}
+              placeholderTextColor={textMuted}
+            />
 
-              <Circle
-                cx={CENTER}
-                cy={CENTER - RADIUS * 0.98 - 6}
-                r="3"
-                fill={chartTheme.lines}
-              />
-              <Path
-                d={`M ${CENTER} ${CENTER - RADIUS * 0.98 - 12} L ${CENTER} ${CENTER - RADIUS * 0.98}`}
-                stroke={chartTheme.lines}
-                strokeWidth="1"
-              />
-            </Svg>
-          </View>
-
-          {/* Sub-tabs below chart */}
-          <View style={styles.bottomTabOuter}>
-            <View style={styles.bottomTabRow}>
-              {SUB_TABS.map((subTab) => {
-                const isActive = activeSubTab === subTab.id;
-                return (
-                  <TouchableOpacity
-                    key={subTab.id}
-                    style={[
-                      styles.bottomTabPill,
-                      isActive && { backgroundColor: chartTheme.highlightBg },
-                    ]}
-                    onPress={() => setActiveSubTab(subTab.id as SubTabType)}
-                    activeOpacity={0.7}
-                  >
-                    <Text
-                      style={[
-                        styles.bottomTabText,
-                        {
-                          color: chartTheme.lines,
-                          fontWeight: isActive ? '700' : '500',
-                          opacity: isActive ? 1 : 0.75,
-                        },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {subTab.label}
+            {calcMode === 'birth' ? (
+              <>
+                <View style={styles.twoColRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>
+                      {isHi ? 'जन्म तिथि' : 'Date of Birth'}
                     </Text>
-                  </TouchableOpacity>
-                );
-              })}
+                    <TouchableOpacity
+                      style={[styles.selectBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                      onPress={() => setDateModalTarget('dob')}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.selectBoxLeft}>
+                        <Icon name="calendar" size={13} color={accentColor} />
+                        <Text
+                          style={[
+                            styles.selectBoxText,
+                            { color: birthDate ? textPrimary : textMuted },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {birthDate
+                            ? formatDateDisplay(birthDate)
+                            : isHi ? 'तिथि चुनें' : 'Select DOB'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.fieldLabel, { color: textMuted }]}>
+                      {isHi ? 'जन्म समय (24h)' : 'Birth Time (24h)'}
+                    </Text>
+                    <TouchableOpacity
+                      style={[styles.selectBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                      onPress={() => setTimeModalOpen(true)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={styles.selectBoxLeft}>
+                        <Icon name="clock" size={13} color={accentColor} />
+                        <Text style={[styles.selectBoxText, { color: textPrimary }]}>
+                          {birthTime}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                <Text style={[styles.fieldLabel, { color: textMuted }]}>
+                  {isHi ? 'जन्म स्थान' : 'Birth Location'}
+                </Text>
+                <TextInput
+                  style={[
+                    styles.textInput,
+                    { backgroundColor: subtleBg, borderColor: borderCol, color: textPrimary },
+                  ]}
+                  value={birthLocation}
+                  onChangeText={setBirthLocation}
+                  placeholder={isHi ? 'जैसे: जयपुर, राजस्थान' : 'e.g. Jaipur, Rajasthan'}
+                  placeholderTextColor={textMuted}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={[styles.fieldLabel, { color: textMuted }]}>
+                  {isHi ? 'राशि चुनें' : 'Select Rashi'}
+                </Text>
+                <TouchableOpacity
+                  style={[styles.selectBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                  onPress={() => setRashiModalOpen(true)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.selectBoxLeft}>
+                    <MaterialCommunityIcons name="zodiac-aries" size={15} color={accentColor} />
+                    <Text style={[styles.selectBoxText, { color: textPrimary }]}>
+                      {selectedRashi.name[isHi ? 'hi' : 'en']} ({selectedRashi.lord[isHi ? 'hi' : 'en']})
+                    </Text>
+                  </View>
+                  <Icon name="chevron-down" size={15} color={textMuted} />
+                </TouchableOpacity>
+              </>
+            )}
+
+            {/* Event Date & Location */}
+            <View style={styles.twoColRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.fieldLabel, { color: textMuted }]}>
+                  {isHi ? 'कार्य दिनांक' : 'Event Date'}
+                </Text>
+                <TouchableOpacity
+                  style={[styles.selectBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                  onPress={() => setDateModalTarget('event')}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.selectBoxLeft}>
+                    <Icon name="calendar" size={13} color={accentColor} />
+                    <Text style={[styles.selectBoxText, { color: textPrimary }]} numberOfLines={1}>
+                      {formatDateDisplay(eventDate)}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.fieldLabel, { color: textMuted }]}>
+                  {isHi ? 'कार्य स्थान' : 'Event City'}
+                </Text>
+                <TouchableOpacity
+                  style={[styles.selectBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                  onPress={() => setActivePicker('location')}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.selectBoxLeft}>
+                    <Icon name="map-pin" size={13} color={accentColor} />
+                    <Text style={[styles.selectBoxText, { color: textPrimary }]} numberOfLines={1}>
+                      {selectedLocation.name[isHi ? 'hi' : 'en'].split(',')[0]}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {formError && (
+              <Text style={styles.formErrorText}>{formError}</Text>
+            )}
+
+            <View style={styles.calcBtnRow}>
+              {calcSeed !== null && (
+                <TouchableOpacity
+                  style={[styles.resetFormBtn, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                  onPress={() => {
+                    setPersonName('');
+                    setBirthDate(null);
+                    setBirthTime('08:30');
+                    setBirthLocation('');
+                    setCalcSeed(null);
+                    setFormError(null);
+                  }}
+                  activeOpacity={0.75}
+                >
+                  <Text style={[styles.resetFormBtnText, { color: textMuted }]}>
+                    {isHi ? 'रीसेट' : 'Reset'}
+                  </Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={[styles.calculateBtn, { backgroundColor: PRIMARY_MAROON }]}
+                onPress={handleCalculateMuhurat}
+                activeOpacity={0.85}
+              >
+                <MaterialCommunityIcons name="calculator-variant-outline" size={15} color="#FFFFFF" />
+                <Text style={styles.calculateBtnText}>
+                  {isHi ? 'मुहूर्त गणना करें' : 'Calculate Muhurat'}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
+
+          {/* Calculation Result Card */}
+          {calculatedResult && (
+            <View style={[styles.resultCard, { backgroundColor: cardBg, borderColor: roseBorder }]}>
+              <View style={[styles.resultBanner, { backgroundColor: roseBg, borderBottomColor: roseBorder }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.resultBannerTitle, { color: accentColor }]}>
+                    {calculatedResult.personLabel} • {calculatedResult.eventLabel}
+                  </Text>
+                  <Text style={[styles.resultBannerSub, { color: textMuted }]}>
+                    {calculatedResult.eventDateLabel} • {calculatedResult.locationLabel}
+                  </Text>
+                </View>
+                <View style={[styles.scorePill, { backgroundColor: PRIMARY_MAROON }]}>
+                  <Text style={styles.scorePillText}>{calculatedResult.score}%</Text>
+                </View>
+              </View>
+
+              <View style={styles.resultBody}>
+                <View style={styles.resultStatusRow}>
+                  <Icon name="check-circle" size={14} color={isDark ? '#34D399' : '#047857'} />
+                  <Text style={[styles.resultStatusText, { color: isDark ? '#34D399' : '#047857' }]}>
+                    {calculatedResult.statusText}
+                  </Text>
+                </View>
+
+                <View style={[styles.metaGrid, { borderColor: dividerCol }]}>
+                  <View style={styles.metaGridItem}>
+                    <Text style={[styles.metaGridLabel, { color: textMuted }]}>
+                      {isHi ? 'राशि / स्वामी' : 'Rashi / Lord'}
+                    </Text>
+                    <Text style={[styles.metaGridValue, { color: textPrimary }]}>
+                      {calculatedResult.rashiName} ({calculatedResult.rashiLord})
+                    </Text>
+                  </View>
+                  <View style={styles.metaGridItem}>
+                    <Text style={[styles.metaGridLabel, { color: textMuted }]}>
+                      {isHi ? 'नक्षत्र' : 'Nakshatra'}
+                    </Text>
+                    <Text style={[styles.metaGridValue, { color: textPrimary }]}>
+                      {calculatedResult.nakshatra}
+                    </Text>
+                  </View>
+                  <View style={styles.metaGridItem}>
+                    <Text style={[styles.metaGridLabel, { color: textMuted }]}>
+                      {isHi ? 'ताराबल' : 'Tarabala'}
+                    </Text>
+                    <Text style={[styles.metaGridValue, { color: textPrimary }]}>
+                      {calculatedResult.tarabala}
+                    </Text>
+                  </View>
+                  <View style={styles.metaGridItem}>
+                    <Text style={[styles.metaGridLabel, { color: textMuted }]}>
+                      {isHi ? 'चंद्रबल / दिशा' : 'Chandrabala / Dir'}
+                    </Text>
+                    <Text style={[styles.metaGridValue, { color: textPrimary }]}>
+                      {calculatedResult.chandrabala} • {calculatedResult.direction}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text style={[styles.windowsTitle, { color: accentColor }]}>
+                  {isHi ? 'शुभ समय (24 घंटे)' : 'Recommended Shubh Timings (24h)'}
+                </Text>
+                {calculatedResult.windows.map((w, idx) => (
+                  <View
+                    key={idx}
+                    style={[
+                      styles.windowRow,
+                      { backgroundColor: subtleBg, borderColor: borderCol },
+                    ]}
+                  >
+                    <Text style={[styles.windowLabel, { color: textPrimary }]}>{w.label}</Text>
+                    <Text style={[styles.windowTime, { color: accentColor }]}>{w.time}</Text>
+                  </View>
+                ))}
+
+                <View style={[styles.avoidBox, { backgroundColor: isDark ? '#2B1B1B' : '#FEF2F2', borderColor: roseBorder }]}>
+                  <Icon name="alert-circle" size={13} color={isDark ? '#FCA5A5' : '#B91C1C'} />
+                  <Text style={[styles.avoidText, { color: isDark ? '#FCA5A5' : '#B91C1C' }]}>
+                    {isHi
+                      ? `राहु काल से बचें: ${calculatedResult.avoidTime}`
+                      : `Avoid Rahu Kaal: ${calculatedResult.avoidTime}`}
+                  </Text>
+                </View>
+              </View>
+            </View>
+          )}
         </View>
       );
     }
 
-    if (activeTab === 'choghadiya') {
-      const { day, night } = muhuratData.choghadiya;
+    if (activeTab === 'choghadiya' || activeTab === 'hora' || activeTab === 'lagna') {
+      const dayItems =
+        activeTab === 'choghadiya'
+          ? muhuratData.choghadiya.day
+          : (muhuratData[activeTab] as any[]).filter((item) => item.start < 18.3);
+      const nightItems =
+        activeTab === 'choghadiya'
+          ? muhuratData.choghadiya.night
+          : (muhuratData[activeTab] as any[]).filter((item) => item.start >= 18.3);
+
+      const dayTitle =
+        activeTab === 'choghadiya'
+          ? isHi ? 'दिन का चौघड़िया' : 'Day Choghadiya'
+          : activeTab === 'hora'
+          ? isHi ? 'दिन का होरा' : 'Day Hora'
+          : isHi ? 'दिन का लग्न' : 'Day Lagna';
+
+      const nightTitle =
+        activeTab === 'choghadiya'
+          ? isHi ? 'रात का चौघड़िया' : 'Night Choghadiya'
+          : activeTab === 'hora'
+          ? isHi ? 'रात का होरा' : 'Night Hora'
+          : isHi ? 'रात का लग्न' : 'Night Lagna';
+
       return (
         <View style={styles.listContainer}>
           <View style={styles.sectionHeaderRow}>
             <MaterialCommunityIcons name="white-balance-sunny" size={14} color={accentColor} style={{ marginRight: 5 }} />
             <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-              {isHi ? 'दिन का चौघड़िया' : 'Day Choghadiya'}
+              {dayTitle}
             </Text>
           </View>
           <View style={[styles.cardBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            {day.map((item: any, idx: number) => renderListItem(item, idx, day.length))}
+            {dayItems.map((item: any, idx: number) => renderListItem(item, idx, dayItems.length))}
           </View>
 
           <View style={[styles.sectionHeaderRow, { marginTop: 14 }]}>
             <MaterialCommunityIcons name="weather-night" size={14} color={accentColor} style={{ marginRight: 5 }} />
             <Text style={[styles.sectionTitle, { color: textPrimary }]}>
-              {isHi ? 'रात का चौघड़िया' : 'Night Choghadiya'}
+              {nightTitle}
             </Text>
           </View>
           <View style={[styles.cardBox, { backgroundColor: cardBg, borderColor: borderCol }]}>
-            {night.map((item: any, idx: number) => renderListItem(item, idx, night.length))}
+            {nightItems.map((item: any, idx: number) => renderListItem(item, idx, nightItems.length))}
           </View>
         </View>
       );
     }
 
     const data = (muhuratData as any)[activeTab] || [];
-    const sectionTitle =
-      activeTab === 'muhurat'
-        ? isHi ? 'शुभ एवं अशुभ मुहूर्त' : 'Auspicious & Inauspicious Muhurats'
-        : activeTab === 'hora'
-        ? isHi ? 'दैनिक होरा चक्र' : 'Daily Hora Cycle'
-        : isHi ? 'दैनिक लग्न समय' : 'Daily Lagna Timings';
+    const sectionTitle = isHi ? 'शुभ एवं अशुभ मुहूर्त' : 'Auspicious & Inauspicious Muhurats';
 
     return (
       <View style={styles.listContainer}>
@@ -1112,6 +1231,116 @@ const MuhurtScreen = () => {
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
+        {/* Rashi Selection Modal */}
+        <Modal
+          visible={rashiModalOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setRashiModalOpen(false)}
+        >
+          <TouchableOpacity
+            style={styles.modalOverlay}
+            activeOpacity={1}
+            onPress={() => setRashiModalOpen(false)}
+          >
+            <TouchableOpacity
+              activeOpacity={1}
+              style={[styles.modalContent, { backgroundColor: cardBg, borderColor: borderCol }]}
+              onPress={() => {}}
+            >
+              <View style={[styles.modalHeader, { borderBottomColor: dividerCol }]}>
+                <View style={styles.modalHeaderLeft}>
+                  <View style={[styles.modalIconBox, { backgroundColor: roseBg }]}>
+                    <MaterialCommunityIcons name="zodiac-aries" size={14} color={accentColor} />
+                  </View>
+                  <Text style={[styles.modalTitle, { color: accentColor }]}>
+                    {isHi ? 'राशि चुनें' : 'Select Rashi'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setRashiModalOpen(false)}
+                  style={[styles.modalCloseBtn, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                >
+                  <Icon name="x" size={13} color={textMuted} />
+                </TouchableOpacity>
+              </View>
+              <FlatList
+                data={RASHI_LIST}
+                keyExtractor={(item) => item.id}
+                renderItem={({ item, index }) => {
+                  const isSelected = item.id === selectedRashi.id;
+                  const isLast = index === RASHI_LIST.length - 1;
+                  return (
+                    <TouchableOpacity
+                      style={[
+                        styles.optionItem,
+                        !isLast && { borderBottomWidth: 1, borderBottomColor: dividerCol },
+                        isSelected && { backgroundColor: roseBg },
+                      ]}
+                      onPress={() => {
+                        setSelectedRashi(item);
+                        setRashiModalOpen(false);
+                      }}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.optionItemText,
+                          {
+                            color: isSelected ? accentColor : textPrimary,
+                            fontWeight: isSelected ? '700' : '500',
+                          },
+                        ]}
+                      >
+                        {item.name[isHi ? 'hi' : 'en']} ({item.lord[isHi ? 'hi' : 'en']})
+                      </Text>
+                      {isSelected && <Icon name="check" size={14} color={accentColor} />}
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+
+        {/* Calendar Date Picker Modal (for DOB and Event Date) */}
+        <CalendarDateModal
+          visible={dateModalTarget !== null}
+          date={dateModalTarget === 'dob' ? birthDate || new Date(1995, 0, 1) : eventDate}
+          title={
+            dateModalTarget === 'dob'
+              ? isHi ? 'जन्म तिथि चुनें' : 'Select Date of Birth'
+              : isHi ? 'कार्य दिनांक चुनें' : 'Select Event Date'
+          }
+          onConfirm={(picked) => {
+            if (dateModalTarget === 'dob') {
+              setBirthDate(picked);
+              if (formError) setFormError(null);
+            } else if (dateModalTarget === 'event') {
+              setEventDate(picked);
+            }
+            setDateModalTarget(null);
+          }}
+          onCancel={() => setDateModalTarget(null)}
+        />
+
+        {/* 24-Hour Time Picker Modal */}
+        <DatePicker
+          modal
+          open={timeModalOpen}
+          theme={isDark ? 'dark' : 'light'}
+          date={new Date()}
+          mode="time"
+          locale="en_GB"
+          is24hourSource="locale"
+          onConfirm={(picked) => {
+            const hh = String(picked.getHours()).padStart(2, '0');
+            const mm = String(picked.getMinutes()).padStart(2, '0');
+            setBirthTime(`${hh}:${mm}`);
+            setTimeModalOpen(false);
+          }}
+          onCancel={() => setTimeModalOpen(false)}
+        />
     </View>
   );
 };
@@ -1352,58 +1581,227 @@ const styles = StyleSheet.create({
     fontSize: 11,
     flex: 1,
   },
-  chartCard: {
-    borderRadius: 14,
+  calcCard: {
+    borderRadius: 12,
     borderWidth: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 2,
+    padding: 13,
+    marginBottom: 12,
   },
-  chartHeaderRow: {
-    marginBottom: 8,
-  },
-  chartHeaderPill: {
+  calcHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 3.5,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    gap: 10,
+    marginBottom: 10,
   },
-  chartHeaderTitle: {
-    color: '#FCE4E8',
-    fontSize: 11,
+  calcIconCircle: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calcTitle: {
+    fontSize: 13.5,
     fontWeight: '700',
   },
-  chartContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 4,
+  calcSubtitle: {
+    fontSize: 10.5,
+    marginTop: 1,
   },
-  bottomTabOuter: {
-    width: '100%',
-    paddingTop: 10,
-    paddingHorizontal: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.12)',
+  fieldLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
     marginTop: 8,
+    marginBottom: 4,
   },
-  bottomTabRow: {
+  selectBox: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
   },
-  bottomTabPill: {
+  selectBoxLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    flex: 1,
+  },
+  selectBoxText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  modeToggleWrap: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: 9,
+    padding: 3,
+    gap: 4,
+  },
+  modeBtn: {
     flex: 1,
     paddingVertical: 7,
-    paddingHorizontal: 2,
-    borderRadius: 6,
+    borderRadius: 7,
+    alignItems: 'center',
+  },
+  modeBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  textInput: {
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 12.5,
+    fontWeight: '500',
+  },
+  twoColRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  formErrorText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#DC2626',
+    marginTop: 8,
+  },
+  calcBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+  },
+  resetFormBtn: {
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  resetFormBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  calculateBtn: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 6,
+    borderRadius: 9,
+    paddingVertical: 10,
   },
-  bottomTabText: {
+  calculateBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  resultCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  resultBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  resultBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  resultBannerSub: {
     fontSize: 10.5,
-    textAlign: 'center',
+    marginTop: 1,
+  },
+  scorePill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  scorePillText: {
+    color: '#FFFFFF',
+    fontSize: 11.5,
+    fontWeight: '800',
+  },
+  resultBody: {
+    padding: 12,
+  },
+  resultStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 10,
+  },
+  resultStatusText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+  },
+  metaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    borderTopWidth: 1,
+    paddingTop: 8,
+    marginBottom: 8,
+  },
+  metaGridItem: {
+    width: '50%',
+    paddingVertical: 4,
+    paddingRight: 6,
+  },
+  metaGridLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  metaGridValue: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 1,
+  },
+  windowsTitle: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    marginTop: 4,
+    marginBottom: 6,
+  },
+  windowRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginBottom: 5,
+  },
+  windowLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+  },
+  windowTime: {
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  avoidBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    marginTop: 4,
+  },
+  avoidText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   listContainer: {
     marginTop: 2,

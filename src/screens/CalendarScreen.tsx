@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useTheme } from '../theme/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import { Feather as Icon } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CalendarEvent, EventStatus } from '../types/calendar';
 import { generateMockCalendarEvents } from '../data/mockCalendar';
 import EventModal from '../components/EventModal';
@@ -55,7 +56,7 @@ const STATUS_ICONS: Record<EventStatus, keyof typeof Icon.glyphMap> = {
 };
 
 const CalendarScreen = () => {
-  const { isDark, setTheme } = useTheme();
+  const { isDark } = useTheme();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
@@ -65,6 +66,24 @@ const CalendarScreen = () => {
 
   const [events, setEvents] = useState<CalendarEvent[]>(generateMockCalendarEvents());
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+
+  useEffect(() => {
+    AsyncStorage.getItem('@calendar_events_data')
+      .then((raw) => {
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setEvents(parsed);
+          }
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const persistEvents = (nextEvents: CalendarEvent[]) => {
+    setEvents(nextEvents);
+    AsyncStorage.setItem('@calendar_events_data', JSON.stringify(nextEvents)).catch(() => {});
+  };
   const [currentMonth, setCurrentMonth] = useState<string>(todayStr.substring(0, 7));
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -128,18 +147,18 @@ const CalendarScreen = () => {
 
   const handleSaveEvent = (eventData: Omit<CalendarEvent, 'id'>) => {
     if (editingEvent) {
-      setEvents(events.map(e => (e.id === editingEvent.id ? { ...e, ...eventData } : e)));
+      persistEvents(events.map(e => (e.id === editingEvent.id ? { ...e, ...eventData } : e)));
     } else {
       const newEvent: CalendarEvent = {
         ...eventData,
         id: Math.random().toString(36).substr(2, 9),
       };
-      setEvents([...events, newEvent]);
+      persistEvents([...events, newEvent]);
     }
   };
 
   const handleDeleteEvent = (id: string) => {
-    setEvents(events.filter(e => e.id !== id));
+    persistEvents(events.filter(e => e.id !== id));
   };
 
   const openAddModal = () => {
@@ -199,17 +218,6 @@ const CalendarScreen = () => {
           </View>
 
           <View style={styles.headerRightActions}>
-            <TouchableOpacity
-              style={[
-                styles.themeIconBtn,
-                { backgroundColor: isDark ? '#2B1B1B' : SOFT_ROSE_BG },
-              ]}
-              onPress={() => setTheme(isDark ? 'light' : 'dark')}
-              activeOpacity={0.7}
-            >
-              <Icon name={isDark ? 'sun' : 'moon'} size={15} color={accentColor} />
-            </TouchableOpacity>
-
             <TouchableOpacity
               style={[
                 styles.todayBtn,
@@ -533,13 +541,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  themeIconBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   todayBtn: {
     borderWidth: 1,

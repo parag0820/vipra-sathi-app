@@ -1,4 +1,4 @@
-import axios from 'axios';
+import { axiosInstance } from './axios';
 
 export interface SpiritualCardQuote {
   text: string;
@@ -36,8 +36,8 @@ export interface SpiritualCardResponse {
 export const spiritualCardApi = {
   getTodayCard: async (): Promise<SpiritualCardData | null> => {
     try {
-      const response = await axios.get<SpiritualCardResponse>(
-        'https://backend.viprasaarthi.com/daily-spiritual-card/today',
+      const response = await axiosInstance.get<SpiritualCardResponse>(
+        '/daily-spiritual-card/today',
         { timeout: 8000 }
       );
       if (response.data && response.data.success && response.data.data) {

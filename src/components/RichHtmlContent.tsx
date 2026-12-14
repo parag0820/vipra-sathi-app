@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { TYPOGRAPHY } from '../theme/typography';
 
 export type TextAlignType = 'left' | 'center' | 'right' | 'justify';
 
@@ -368,7 +369,7 @@ const isLikelyStepHeading = (plainText: string): boolean => {
 
 const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
   html,
-  baseFontSize = 13.5,
+  baseFontSize = TYPOGRAPHY.detailBody,
   isDark = false,
   defaultTextAlign,
 }) => {
@@ -416,7 +417,7 @@ const RichHtmlContent: React.FC<RichHtmlContentProps> = ({
         const alignStyle = block.textAlign || defaultTextAlign || 'left';
 
         if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3') {
-          const bump = block.type === 'h1' ? 4 : block.type === 'h2' ? 2.5 : 1.5;
+          const bump = block.type === 'h1' ? 2.5 : block.type === 'h2' ? 1.5 : 1;
           return (
             <Text
               key={`blk_${index}`}

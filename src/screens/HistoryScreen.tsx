@@ -25,13 +25,13 @@ const FILTERS: {
   value: HistoryItemType | 'all';
   icon: keyof typeof Icon.glyphMap;
 }[] = [
-  { labelHi: 'सभी रिकॉर्ड', labelEn: 'All Records', value: 'all', icon: 'layers' },
-  { labelHi: 'पीडीएफ (PDFs)', labelEn: 'PDFs', value: 'pdf', icon: 'file-text' },
-  { labelHi: 'डाउनलोड', labelEn: 'Downloads', value: 'download', icon: 'download' },
-  { labelHi: 'रसीद / बिल', labelEn: 'Invoices', value: 'invoice', icon: 'credit-card' },
-  { labelHi: 'गतिविधि', labelEn: 'Activity', value: 'activity', icon: 'calendar' },
-  { labelHi: 'देखे गए', labelEn: 'Views', value: 'view', icon: 'eye' },
-];
+    { labelHi: 'सभी रिकॉर्ड', labelEn: 'All Records', value: 'all', icon: 'layers' },
+    { labelHi: 'पीडीएफ (PDFs)', labelEn: 'PDFs', value: 'pdf', icon: 'file-text' },
+    { labelHi: 'डाउनलोड', labelEn: 'Downloads', value: 'download', icon: 'download' },
+    { labelHi: 'रसीद / बिल', labelEn: 'Invoices', value: 'invoice', icon: 'credit-card' },
+    { labelHi: 'गतिविधि', labelEn: 'Activity', value: 'activity', icon: 'calendar' },
+    { labelHi: 'देखे गए', labelEn: 'Views', value: 'view', icon: 'eye' },
+  ];
 
 const HistoryScreen = () => {
   const { isDark } = useTheme();
@@ -60,7 +60,9 @@ const HistoryScreen = () => {
   // Flat Maroon/White theme tokens
   const screenBg = isDark ? '#121212' : '#FDFBF8';
   const headerBg = isDark ? '#161616' : '#FFFFFF';
+  const tableHeaderBg = isDark ? '#252525' : '#FAF5EE';
   const cardBg = isDark ? '#1E1E1E' : '#FFFFFF';
+  const altRowBg = isDark ? '#1A1A1A' : '#FCFAF7';
   const subtleBg = isDark ? '#252525' : '#FAF7F3';
   const roseBg = isDark ? '#2B1B1B' : '#FFF0ED';
   const roseBorder = isDark ? '#5C2424' : '#F2D8D5';
@@ -113,46 +115,78 @@ const HistoryScreen = () => {
     }
   };
 
-  const renderHistoryItem = ({ item }: { item: HistoryItem }) => {
+  const formatDateAndTime = (isoString: string) => {
+    const d = new Date(isoString);
+    const dateLabel = d.toLocaleDateString(isHi ? 'hi-IN' : 'en-IN', {
+      day: '2-digit',
+      month: 'short',
+    });
+    const hours = String(d.getHours()).padStart(2, '0');
+    const mins = String(d.getMinutes()).padStart(2, '0');
+    return { dateLabel, timeLabel: `${hours}:${mins}` };
+  };
+
+  const renderTableHeader = () => {
+    if (filteredHistory.length === 0) return null;
+    return (
+      <View
+        style={[
+          styles.tableHeaderRow,
+          { backgroundColor: tableHeaderBg, borderColor: borderCol },
+        ]}
+      >
+        <Text style={[styles.thCell, styles.colIndex, { color: textMuted }]}>#</Text>
+        <Text style={[styles.thCell, styles.colDetails, { color: textMuted }]}>
+          {isHi ? 'कार्य एवं विवरण' : 'Activity'}
+        </Text>
+        <Text style={[styles.thCell, styles.colType, { color: textMuted, textAlign: 'center' }]}>
+          {isHi ? 'श्रेणी' : 'Type'}
+        </Text>
+        <Text style={[styles.thCell, styles.colTime, { color: textMuted, textAlign: 'right' }]}>
+          {isHi ? 'दिनांक' : 'Date'}
+        </Text>
+      </View>
+    );
+  };
+
+  const renderHistoryItem = ({ item, index }: { item: HistoryItem; index: number }) => {
     const meta = getIconMeta(item.type);
+    const isLast = index === filteredHistory.length - 1;
+    const { dateLabel, timeLabel } = formatDateAndTime(item.createdAt);
 
     return (
       <View
         style={[
-          styles.historyCard,
-          { backgroundColor: cardBg, borderColor: borderCol },
+          styles.tableRow,
+          {
+            backgroundColor: index % 2 === 1 ? altRowBg : cardBg,
+            borderColor: borderCol,
+            borderBottomWidth: isLast ? 1 : 0,
+            borderBottomLeftRadius: isLast ? 10 : 0,
+            borderBottomRightRadius: isLast ? 10 : 0,
+          },
         ]}
       >
-        <View style={[styles.iconBox, { backgroundColor: meta.bg }]}>
-          <Icon name={meta.name} size={18} color={meta.color} />
+        {/* Col 1: Index */}
+        <View style={[styles.colIndex, styles.centerCell]}>
+          <Text style={[styles.rowIndexText, { color: textMuted }]}>
+            {index + 1}
+          </Text>
         </View>
 
-        <View style={styles.cardContent}>
-          <View style={styles.cardTopRow}>
-            <View
-              style={[
-                styles.typeTag,
-                { backgroundColor: subtleBg, borderColor: borderCol },
-              ]}
-            >
-              <Text style={[styles.typeTagText, { color: meta.color }]}>
-                {meta.label}
-              </Text>
+        {/* Col 2: Icon + Title + Description + Optional Meta */}
+        <View style={[styles.colDetails, styles.detailsCell]}>
+          <View style={styles.titleLine}>
+            <View style={[styles.miniIconBox, { backgroundColor: meta.bg }]}>
+              <Icon name={meta.name} size={11} color={meta.color} />
             </View>
-            <Text style={[styles.timeText, { color: textMuted }]}>
-              {new Date(item.createdAt).toLocaleDateString(
-                isHi ? 'hi-IN' : 'en-IN',
-                { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' },
-              )}
+            <Text
+              style={[styles.cardTitle, { color: textPrimary }]}
+              numberOfLines={1}
+            >
+              {item.title}
             </Text>
           </View>
-
-          <Text
-            style={[styles.cardTitle, { color: textPrimary }]}
-            numberOfLines={1}
-          >
-            {item.title}
-          </Text>
           <Text
             style={[styles.cardDesc, { color: textMuted }]}
             numberOfLines={2}
@@ -169,7 +203,7 @@ const HistoryScreen = () => {
                     { backgroundColor: subtleBg, borderColor: borderCol },
                   ]}
                 >
-                  <Icon name="paperclip" size={11} color={textMuted} />
+                  <Icon name="paperclip" size={10} color={textMuted} />
                   <Text style={[styles.metaText, { color: textMuted }]}>
                     {item.metadata.fileSize}
                   </Text>
@@ -197,6 +231,30 @@ const HistoryScreen = () => {
               )}
             </View>
           )}
+        </View>
+
+        {/* Col 3: Type Badge */}
+        <View style={[styles.colType, styles.centerCell]}>
+          <View
+            style={[
+              styles.typeTag,
+              { backgroundColor: meta.bg, borderColor: borderCol },
+            ]}
+          >
+            <Text style={[styles.typeTagText, { color: meta.color }]} numberOfLines={1}>
+              {meta.label}
+            </Text>
+          </View>
+        </View>
+
+        {/* Col 4: Date & 24h Time */}
+        <View style={[styles.colTime, styles.timeCell]}>
+          <Text style={[styles.dateText, { color: textPrimary }]} numberOfLines={1}>
+            {dateLabel}
+          </Text>
+          <Text style={[styles.timeText, { color: textMuted }]} numberOfLines={1}>
+            {timeLabel}
+          </Text>
         </View>
       </View>
     );
@@ -335,11 +393,15 @@ const HistoryScreen = () => {
         </View>
       )}
 
-      {/* History List */}
+      {/* History Table */}
       <FlatList
         data={filteredHistory}
         keyExtractor={(item) => item.id}
         renderItem={renderHistoryItem}
+        ListHeaderComponent={renderTableHeader}
+        ItemSeparatorComponent={() => (
+          <View style={[styles.rowSeparator, { backgroundColor: dividerCol }]} />
+        )}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.listContainer,
@@ -518,7 +580,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 2,
     borderBottomWidth: 1,
     gap: 8,
   },
@@ -526,7 +588,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 40,
+    height: 35,
     borderRadius: 10,
     borderWidth: 1,
     paddingHorizontal: 11,
@@ -541,7 +603,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 40,
+    height: 35,
     paddingHorizontal: 12,
     borderRadius: 10,
     borderWidth: 1,
@@ -575,76 +637,125 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   listContainer: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingTop: 12,
-    gap: 10,
+    flexGrow: 1,
   },
-  historyCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    padding: 13,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-    marginTop: 2,
-  },
-  cardContent: {
-    flex: 1,
-  },
-  cardTopRow: {
+  tableHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 5,
-    gap: 8,
-  },
-  typeTag: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
     borderWidth: 1,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
   },
-  typeTagText: {
+  thCell: {
     fontSize: 10.5,
     fontWeight: '700',
   },
+  tableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+  },
+  rowSeparator: {
+    height: 1,
+  },
+  colIndex: {
+    width: 24,
+    alignItems: 'center',
+  },
+  colDetails: {
+    flex: 1,
+    paddingRight: 8,
+  },
+  colType: {
+    width: 68,
+  },
+  colTime: {
+    width: 58,
+  },
+  centerCell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timeCell: {
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  rowIndexText: {
+    fontSize: 10.5,
+    fontWeight: '600',
+  },
+  detailsCell: {
+    justifyContent: 'center',
+  },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  miniIconBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  typeTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    maxWidth: 64,
+  },
+  typeTagText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+  },
+  dateText: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
   timeText: {
-    fontSize: 11,
+    fontSize: 9.5,
     fontWeight: '500',
+    marginTop: 1,
   },
   cardTitle: {
-    fontSize: 12.5,
+    flex: 1,
+    fontSize: 12,
     fontWeight: '700',
-    marginBottom: 3,
+    lineHeight: 16,
   },
   cardDesc: {
-    fontSize: 11.5,
-    lineHeight: 18,
+    fontSize: 10.5,
+    lineHeight: 15,
+    paddingLeft: 26,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 8,
+    gap: 6,
+    marginTop: 5,
+    paddingLeft: 26,
   },
   metaBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
     borderWidth: 1,
   },
   metaText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
   },
   emptyCard: {

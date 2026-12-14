@@ -30,6 +30,14 @@ import SamagriScreen from '../screens/SamagriScreen';
 import HawanScreen from '../screens/HawanScreen';
 import HawanDetailScreen from '../screens/HawanDetailScreen';
 import type { HawanContentItem } from '../types/hawan';
+import SacredSectionScreen from '../screens/SacredSectionScreen';
+import MandalamScreen from '../screens/MandalamScreen';
+import SacredDetailScreen from '../screens/SacredDetailScreen';
+import type {
+  MandalamItem,
+  SacredContentItem,
+  SacredSectionKey,
+} from '../types/poojaAdditions';
 import StotramLibraryScreen from '../screens/StotramLibraryScreen';
 import StotramDetailScreen from '../screens/StotramDetailScreen';
 import AartiLibraryScreen from '../screens/AartiLibraryScreen';
@@ -87,6 +95,14 @@ export type RootStackParamList = {
   Samagri: undefined;
   Hawan: undefined;
   HawanDetail: { contentId: string; contentItem?: HawanContentItem };
+  SacredSection: { section: SacredSectionKey };
+  Mandalam: undefined;
+  SacredDetail: {
+    kind: SacredSectionKey | 'mandalam';
+    id: string;
+    item?: SacredContentItem;
+    mandalamItem?: MandalamItem;
+  };
   StotramLibrary: undefined;
   StotramDetail: { stotramId: string };
   AartiLibrary: undefined;
@@ -239,6 +255,13 @@ const AppNavigator = () => {
           <Stack.Screen
             name="HawanDetail"
             component={HawanDetailScreen}
+            options={{ presentation: 'card' }}
+          />
+          <Stack.Screen name="SacredSection" component={SacredSectionScreen} />
+          <Stack.Screen name="Mandalam" component={MandalamScreen} />
+          <Stack.Screen
+            name="SacredDetail"
+            component={SacredDetailScreen}
             options={{ presentation: 'card' }}
           />
           <Stack.Screen name="StotramLibrary" component={StotramLibraryScreen} />

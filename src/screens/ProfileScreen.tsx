@@ -23,6 +23,7 @@ import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppNotify } from '../utils/appNotify';
+import { WhatsAppQrCard } from '../components/WhatsAppQrCard';
 
 export interface UserProfileData {
   avatarUri: string;
@@ -34,6 +35,8 @@ export interface UserProfileData {
   gotra: string;
   specialization: string;
   loginMobile: string;
+  whatsappMobile?: string;
+  profileUsername?: string;
   email: string;
   city: string;
   state: string;
@@ -50,6 +53,8 @@ const DEFAULT_PROFILE: UserProfileData = {
   gotra: 'भारद्वाज',
   specialization: 'वैदिक कर्मकांड, ज्योतिष',
   loginMobile: '+91 ••••••• 4821',
+  whatsappMobile: '',
+  profileUsername: '',
   email: 'rajesh.sharma108@gmail.com',
   city: 'वाराणसी',
   state: 'उत्तर प्रदेश',
@@ -182,6 +187,9 @@ const ProfileScreen = () => {
     }
     const masked = `+91 ••••••• ${newMobileNumber.slice(-4)}`;
     updateField('loginMobile', masked);
+    if (!profile.whatsappMobile) {
+      updateField('whatsappMobile', newMobileNumber);
+    }
     setIsChangeMobileModalOpen(false);
     setOtpStep(false);
     setNewMobileNumber('');
@@ -728,6 +736,25 @@ const ProfileScreen = () => {
                   मकान, गली या क्षेत्र • वैकल्पिक
                 </Text>
               </View>
+            </View>
+
+            {/* 3B. WhatsApp & Profile QR Code Section */}
+            <Text
+              style={[
+                styles.sectionTitle,
+                { color: maroonColor },
+              ]}
+            >
+              WhatsApp एवं प्रोफ़ाइल QR कोड
+            </Text>
+            <View style={{ marginBottom: 18 }}>
+              <WhatsAppQrCard
+                panditName={headerDisplayName}
+                initialMobile={profile.whatsappMobile || ''}
+                initialUsername={profile.profileUsername || ''}
+                onMobileChange={val => updateField('whatsappMobile', val)}
+                onUsernameChange={val => updateField('profileUsername', val)}
+              />
             </View>
 
             {/* 4. Link Card to Personal Branding */}

@@ -19,6 +19,7 @@ import {
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeContext';
+import { TYPOGRAPHY } from '../theme/typography';
 import { usePoojaLibrary } from '../hooks/usePoojaLibrary';
 import { MOCK_POOJAS } from '../data/mockPoojas';
 import { PoojaPersonalNote, Pooja } from '../types/pooja';
@@ -557,13 +558,13 @@ const PoojaDetailScreen = () => {
 
     // Dynamic scalable font sizes
     const baseScale = fontSizeOffset;
-    const breadcrumbSize = Math.max(10, 11.5 + baseScale);
-    const mainTitleSize = Math.max(18, 22 + baseScale);
-    const subtitleSize = Math.max(11, 13 + baseScale);
-    const tagSize = Math.max(10.5, 12 + baseScale);
-    const sectionHeadingSize = Math.max(13, 15 + baseScale);
-    const stepHeadingSize = Math.max(12.5, 14.5 + baseScale);
-    const bodySize = Math.max(11.5, 13.5 + baseScale);
+    const breadcrumbSize = Math.max(9.5, TYPOGRAPHY.meta + baseScale);
+    const mainTitleSize = Math.max(13, TYPOGRAPHY.detailTitle + baseScale);
+    const subtitleSize = Math.max(10, TYPOGRAPHY.detailSubtitle + baseScale);
+    const tagSize = Math.max(9.5, TYPOGRAPHY.meta + baseScale);
+    const sectionHeadingSize = Math.max(11.5, TYPOGRAPHY.detailSectionHeading + baseScale);
+    const stepHeadingSize = Math.max(11, TYPOGRAPHY.detailSectionHeading - 0.5 + baseScale);
+    const bodySize = Math.max(10.5, TYPOGRAPHY.detailBody + baseScale);
     const lineHeight = bodySize * 1.55;
 
     const contentLabel =
@@ -1608,7 +1609,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    fontSize: 16.5,
+    fontSize: TYPOGRAPHY.headerTitle,
     fontWeight: 'bold',
     marginRight: 10,
   },
