@@ -1,95 +1,83 @@
-import { useMutation } from '@tanstack/react-query';
 import { axiosInstance } from './axios';
 
-// --- Interfaces ---
-export interface SignupData {
+export interface SendOtpResponse {
+  success?: boolean;
+  message?: string;
+  sessionId?: string;
+  data?: {
+    sessionId?: string;
+    mobileNumber?: string;
+    expiresIn?: number;
+  };
+}
+
+export interface VerifyOtpResponse {
+  success?: boolean;
+  message?: string;
+  token?: string;
+  accessToken?: string;
+  registrationToken?: string;
+  requiresSignup?: boolean;
+  isNewUser?: boolean;
+  user?: any;
+  data?: {
+    token?: string;
+    accessToken?: string;
+    registrationToken?: string;
+    requiresSignup?: boolean;
+    isNewUser?: boolean;
+    user?: any;
+  };
+}
+
+export interface SignupPayload {
+  registrationToken: string;
   fullName: string;
   displayName: string;
-  mobileNumber: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
-  role: string;
-}
-
-export interface VerifyOtpData {
-  email: string;
-  otp: string;
-}
-
-export interface LoginData {
-  email: string;
-  password: string;
-}
-
-export interface ResendOtpData {
   email: string;
 }
 
-export interface ForgotPasswordData {
-  email: string;
-  role: string;
-}
+export const authApi = {
+  /** POST /auth/send-otp */
+  sendOtp: async (mobileNumber: string): Promise<SendOtpResponse> => {
+    const res = await axiosInstance.post<SendOtpResponse>('/auth/send-otp', {
+      mobileNumber,
+    });
+    return res.data;
+  },
 
-export interface ResetPasswordData {
-  email: string;
-  newPassword: string;
-  confirmPassword: string;
-}
+  /** POST /auth/resend-otp */
+  resendOtp: async (sessionId: string): Promise<SendOtpResponse> => {
+    const res = await axiosInstance.post<SendOtpResponse>('/auth/resend-otp', {
+      sessionId,
+    });
+    return res.data;
+  },
 
-// --- Hooks ---
-export const useSignup = () => {
-  return useMutation({
-    mutationFn: async (data: SignupData) => {
-      return (await axiosInstance.post('/auth/signup', data)).data;
-    },
-  });
-};
+  /** POST /auth/verify-otp */
+  verifyOtp: async (sessionId: string, otp: string): Promise<VerifyOtpResponse> => {
+    const res = await axiosInstance.post<VerifyOtpResponse>('/auth/verify-otp', {
+      sessionId,
+      otp,
+    });
+    return res.data;
+  },
 
-export const useVerifyOtp = () => {
-  return useMutation({
-    mutationFn: async (data: VerifyOtpData) => {
-      return (await axiosInstance.post('/auth/verify-otp', data)).data;
-    },
-  });
-};
+  /** POST /auth/signup */
+  signup: async (payload: SignupPayload): Promise<VerifyOtpResponse> => {
+    const res = await axiosInstance.post<VerifyOtpResponse>('/auth/signup', payload);
+    return res.data;
+  },
 
-export const useLogin = () => {
-  return useMutation({
-    mutationFn: async (data: LoginData) => {
-      return (await axiosInstance.post('/auth/login', data)).data;
-    },
-  });
-};
+  /** GET /auth/me */
+  getMe: async (): Promise<any> => {
+    const res = await axiosInstance.get('/auth/me');
+    return res.data;
+  },
 
-export const useResendOtp = () => {
-  return useMutation({
-    mutationFn: async (data: ResendOtpData) => {
-      return (await axiosInstance.post('/auth/resend-otp', data)).data;
-    },
-  });
-};
-
-export const useForgotPassword = () => {
-  return useMutation({
-    mutationFn: async (data: ForgotPasswordData) => {
-      return (await axiosInstance.post('/auth/forgot-password', data)).data;
-    },
-  });
-};
-
-export const useVerifyForgotPasswordOtp = () => {
-  return useMutation({
-    mutationFn: async (data: VerifyOtpData) => {
-      return (await axiosInstance.post('/auth/verify-forgot-password-otp', data)).data;
-    },
-  });
-};
-
-export const useResetPassword = () => {
-  return useMutation({
-    mutationFn: async (data: ResetPasswordData) => {
-      return (await axiosInstance.put('/auth/reset-password', data)).data;
-    },
-  });
+  /** GET /auth/health */
+  health: async (): Promise<any> => {
+    const res = await axiosInstance.get('/auth/health');
+    return res.data;
+  },
 };

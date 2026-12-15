@@ -127,7 +127,7 @@ export type RootStackParamList = {
 
 export type AuthStackParamList = {
   Login: undefined;
-  VerifyOtp: { mobile: string };
+  VerifyOtp: { mobile: string; sessionId: string };
 };
 
 export type MainTabParamList = {

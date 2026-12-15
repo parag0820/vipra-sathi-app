@@ -14,7 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather as Icon } from '@expo/vector-icons';
 import { AppNotify } from '../utils/appNotify';
-import { axiosInstance } from '../api/axios';
+import { authApi } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator } from 'react-native';
@@ -24,119 +24,53 @@ const { width, height } = Dimensions.get('window');
 const BG_COLOR = '#FDF0E6';
 
 const LoginScreen = ({ navigation }: any) => {
-  const { login, continueAsGuest } = useAuth();
+  const { continueAsGuest } = useAuth();
   const { i18n } = useTranslation();
-  const isHi = i18n.language === 'hi';
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
 
   const [mobileNumber, setMobileNumber] = useState('');
-  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-  const handleLogin = async () => {
-    if (!mobileNumber || mobileNumber.length < 10) {
+  const handleSendOtp = async () => {
+    const cleanMobile = mobileNumber.replace(/\D/g, '');
+    if (cleanMobile.length !== 10) {
       AppNotify.show({
         type: 'error',
-        text1: 'Invalid Number',
-        text2: 'Please enter a valid 10-digit mobile number',
-      });
-      return;
-    }
-    if (!password) {
-      AppNotify.show({
-        type: 'error',
-        text1: 'Missing Password',
-        text2: 'Please enter your password',
+        text1: isHi ? 'अमान्य मोबाइल नंबर' : 'Invalid Number',
+        text2: isHi
+          ? 'कृपया 10 अंकों का मान्य मोबाइल नंबर दर्ज करें'
+          : 'Please enter a valid 10-digit mobile number',
       });
       return;
     }
 
     setIsLoading(true);
     try {
-      const response = await axiosInstance.post('/auth/login', {
-        mobileNumber,
-        password,
-      });
-
-      const resData = response.data;
-      // Handle nested structures:
-      // Case 1: resData.data.user
-      // Case 2: resData.data.userData
-      // Case 3: resData.user
-      // Case 4: resData.userData
-      // Case 5: resData.data (contains user fields directly)
-      // Case 6: resData directly
-      let rawUser =
-        resData?.data?.user ||
-        resData?.data?.userData ||
-        resData?.user ||
-        resData?.userData ||
-        resData?.data ||
-        resData;
-
-      if (rawUser?.user && typeof rawUser.user === 'object') {
-        rawUser = rawUser.user;
+      const res = await authApi.sendOtp(cleanMobile);
+      const sessionId = res?.sessionId || res?.data?.sessionId || '';
+      if (!sessionId) {
+        AppNotify.show({
+          type: 'error',
+          text1: isHi ? 'त्रुटि' : 'OTP Error',
+          text2: res?.message || (isHi ? 'OTP सत्र प्राप्त नहीं हुआ।' : 'Could not start OTP session.'),
+        });
+        return;
       }
-
-      const token =
-        resData?.token ||
-        resData?.data?.token ||
-        resData?.accessToken ||
-        resData?.data?.accessToken ||
-        rawUser?.token;
-
-      const id =
-        rawUser?.id ||
-        rawUser?._id ||
-        rawUser?.userId ||
-        rawUser?.uid ||
-        resData?.data?.id ||
-        resData?.data?._id ||
-        resData?.data?.userId;
-
-      const fullName =
-        rawUser?.fullName ||
-        rawUser?.name ||
-        rawUser?.displayName ||
-        rawUser?.userName ||
-        rawUser?.username ||
-        '';
-
-      const displayName =
-        rawUser?.displayName ||
-        rawUser?.fullName ||
-        rawUser?.name ||
-        rawUser?.userName ||
-        '';
-
-      const email = rawUser?.email || rawUser?.emailAddress || '';
-      const mobile =
-        rawUser?.mobileNumber ||
-        rawUser?.mobile ||
-        rawUser?.phone ||
-        rawUser?.phoneNumber ||
-        mobileNumber;
-      const role = rawUser?.role || 'user';
-
-      await login(
-        {
-          id,
-          fullName,
-          displayName,
-          email,
-          mobileNumber: mobile,
-          role,
-        },
-        token
-      );
 
       AppNotify.show({
         type: 'success',
-        text1: 'Welcome!',
-        text2: 'You have successfully logged in.',
+        text1: isHi ? 'OTP भेजा गया' : 'OTP Sent',
+        text2: isHi
+          ? `+91 ${cleanMobile} पर OTP भेजा गया है`
+          : `Verification code sent to +91 ${cleanMobile}`,
+      });
+
+      navigation.navigate('VerifyOtp', {
+        mobile: cleanMobile,
+        sessionId,
       });
     } catch (error) {
-      console.log('Login error:', error);
+      console.log('Send OTP error:', error);
     } finally {
       setIsLoading(false);
     }
@@ -182,7 +116,7 @@ const LoginScreen = ({ navigation }: any) => {
 
           {/* Subtitle */}
           <Text style={styles.subtitle}>
-            {isHi ? 'अपना मोबाइल नंबर और पासवर्ड दर्ज कर आगे बढ़ें' : 'Enter your mobile number and password to proceed'}
+            {isHi ? 'OTP सत्यापन के लिए अपना मोबाइल नंबर दर्ज करें' : 'Enter your mobile number to receive an OTP'}
           </Text>
 
           {/* Mobile Input */}
@@ -206,33 +140,10 @@ const LoginScreen = ({ navigation }: any) => {
             />
           </View>
 
-          {/* Password Input */}
-          <View style={styles.inputContainer}>
-            <View style={styles.iconOnlyContainer}>
-              <Icon name="lock" size={20} color="#800000" />
-            </View>
-            <View style={styles.verticalDivider} />
-            <TextInput
-              style={styles.textInput}
-              placeholder={isHi ? 'पासवर्ड' : 'Password'}
-              placeholderTextColor="#9CA3AF"
-              secureTextEntry={!isPasswordVisible}
-              autoCapitalize="none"
-              value={password}
-              onChangeText={setPassword}
-            />
-            <TouchableOpacity
-              style={styles.eyeIconContainer}
-              onPress={() => setIsPasswordVisible(!isPasswordVisible)}
-            >
-              <Icon name={isPasswordVisible ? "eye" : "eye-off"} size={18} color="#9CA3AF" />
-            </TouchableOpacity>
-          </View>
-
-          {/* Login Button */}
+          {/* Send OTP Button */}
           <TouchableOpacity
             style={styles.loginButton}
-            onPress={handleLogin}
+            onPress={handleSendOtp}
             activeOpacity={0.85}
             disabled={isLoading}
           >
@@ -240,7 +151,7 @@ const LoginScreen = ({ navigation }: any) => {
               <ActivityIndicator color="#FFF" />
             ) : (
               <>
-                <Text style={styles.loginButtonText}>{isHi ? 'लॉगिन करें' : 'Login'}</Text>
+                <Text style={styles.loginButtonText}>{isHi ? 'OTP भेजें' : 'Send OTP'}</Text>
                 <Icon name="arrow-right" size={20} color="#FFF" style={styles.loginButtonIcon} />
               </>
             )}
