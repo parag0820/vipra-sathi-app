@@ -32,29 +32,40 @@ const LOCATIONS = [
 ];
 
 const getMuhuratData = (isHi: boolean) => ({
-  lagna: [
-    { name: isHi ? 'कन्या' : 'Virgo', time: '06:18 - 07:56', current: false },
-    { name: isHi ? 'तुला' : 'Libra', time: '07:56 - 10:11', current: false },
-    { name: isHi ? 'वृश्चिक' : 'Scorpio', time: '10:11 - 12:27', current: false },
-    { name: isHi ? 'धनु' : 'Sagittarius', time: '12:27 - 14:32', current: false },
-    { name: isHi ? 'मकर' : 'Capricorn', time: '14:32 - 16:19', current: false },
-    { name: isHi ? 'कुम्भ' : 'Aquarius', time: '16:19 - 17:52', current: true },
-    { name: isHi ? 'मीन' : 'Pisces', time: '17:52 - 19:22', current: false },
-    { name: isHi ? 'मेष' : 'Aries', time: '19:22 - 21:02', current: false },
-    { name: isHi ? 'वृषभ' : 'Taurus', time: '21:02 - 23:00', current: false },
-    { name: isHi ? 'मिथुन' : 'Gemini', time: '23:00 - 01:15', current: false },
-    { name: isHi ? 'कर्क' : 'Cancer', time: '01:15 - 03:36', current: false },
-    { name: isHi ? 'सिंह' : 'Leo', time: '03:36 - 05:49', current: false },
-    { name: isHi ? 'कन्या' : 'Virgo', time: '05:49 - 06:18', current: false },
-  ],
-  muhurat: [
-    { name: isHi ? 'राहु काल' : 'Rahu Kaal', time: '10:48 - 12:18', type: 'ashubh' },
-    { name: isHi ? 'यम घंटा' : 'Yam Ghanta', time: '15:19 - 16:49', type: 'ashubh' },
-    { name: isHi ? 'गुली काल' : 'Guli Kaal', time: '07:48 - 09:18', type: 'ashubh' },
-    { name: isHi ? 'अभिजित' : 'Abhijit', time: '11:54 - 12:43', type: 'shubh', current: true },
-    { name: isHi ? 'दूर मुहूर्त 1' : 'Dur Muhurat 1', time: '08:42 - 09:30', type: 'ashubh' },
-    { name: isHi ? 'दूर मुहूर्त 2' : 'Dur Muhurat 2', time: '12:42 - 13:30', type: 'ashubh' },
-  ],
+  lagna: {
+    day: [
+      { name: isHi ? 'कन्या' : 'Virgo', time: '06:18 - 07:56', current: false },
+      { name: isHi ? 'तुला' : 'Libra', time: '07:56 - 10:11', current: false },
+      { name: isHi ? 'वृश्चिक' : 'Scorpio', time: '10:11 - 12:27', current: false },
+      { name: isHi ? 'धनु' : 'Sagittarius', time: '12:27 - 14:32', current: false },
+      { name: isHi ? 'मकर' : 'Capricorn', time: '14:32 - 16:19', current: false },
+      { name: isHi ? 'कुम्भ' : 'Aquarius', time: '16:19 - 17:52', current: true },
+      { name: isHi ? 'मीन' : 'Pisces', time: '17:52 - 19:22', current: false },
+    ],
+    night: [
+      { name: isHi ? 'मेष' : 'Aries', time: '19:22 - 21:02', current: false },
+      { name: isHi ? 'वृषभ' : 'Taurus', time: '21:02 - 23:00', current: false },
+      { name: isHi ? 'मिथुन' : 'Gemini', time: '23:00 - 01:15', current: false },
+      { name: isHi ? 'कर्क' : 'Cancer', time: '01:15 - 03:36', current: false },
+      { name: isHi ? 'सिंह' : 'Leo', time: '03:36 - 05:49', current: false },
+      { name: isHi ? 'कन्या' : 'Virgo', time: '05:49 - 06:18', current: false },
+    ],
+  },
+  muhurat: {
+    day: [
+      { name: isHi ? 'राहु काल' : 'Rahu Kaal', time: '10:48 - 12:18', type: 'ashubh' },
+      { name: isHi ? 'यम घंटा' : 'Yam Ghanta', time: '15:19 - 16:49', type: 'ashubh' },
+      { name: isHi ? 'गुली काल' : 'Guli Kaal', time: '07:48 - 09:18', type: 'ashubh' },
+      { name: isHi ? 'अभिजित' : 'Abhijit', time: '11:54 - 12:43', type: 'shubh', current: true },
+      { name: isHi ? 'दूर मुहूर्त 1' : 'Dur Muhurat 1', time: '08:42 - 09:30', type: 'ashubh' },
+      { name: isHi ? 'दूर मुहूर्त 2' : 'Dur Muhurat 2', time: '12:42 - 13:30', type: 'ashubh' },
+    ],
+    night: [
+      { name: isHi ? 'गोधूलि बेला' : 'Godhuli Bela', time: '18:18 - 18:42', type: 'shubh' },
+      { name: isHi ? 'निशीथ काल' : 'Nishith Kaal', time: '23:54 - 00:42', type: 'shubh' },
+      { name: isHi ? 'ब्रह्म मुहूर्त' : 'Brahma Muhurat', time: '04:36 - 05:24', type: 'shubh' },
+    ],
+  },
   choghadiya: {
     day: [
       { name: isHi ? 'चर' : 'Char', time: '06:18 - 07:48', type: 'shubh' },
@@ -77,32 +88,36 @@ const getMuhuratData = (isHi: boolean) => ({
       { name: isHi ? 'रोग' : 'Rog', time: '04:48 - 06:18', type: 'ashubh' },
     ],
   },
-  hora: [
-    { name: isHi ? 'शुक्र' : 'Venus', time: '06:18 - 07:18' },
-    { name: isHi ? 'बुध' : 'Mercury', time: '07:18 - 08:18' },
-    { name: isHi ? 'चन्द्र' : 'Moon', time: '08:18 - 09:18' },
-    { name: isHi ? 'शनि' : 'Saturn', time: '09:18 - 10:18' },
-    { name: isHi ? 'बृहस्पति' : 'Jupiter', time: '10:18 - 11:18' },
-    { name: isHi ? 'मंगल' : 'Mars', time: '11:18 - 12:18' },
-    { name: isHi ? 'सूर्य' : 'Sun', time: '12:18 - 13:19' },
-    { name: isHi ? 'शुक्र' : 'Venus', time: '13:19 - 14:19' },
-    { name: isHi ? 'बुध' : 'Mercury', time: '14:19 - 15:19' },
-    { name: isHi ? 'चन्द्र' : 'Moon', time: '15:19 - 16:19' },
-    { name: isHi ? 'शनि' : 'Saturn', time: '16:19 - 17:19' },
-    { name: isHi ? 'बृहस्पति' : 'Jupiter', time: '17:19 - 18:19', current: true },
-    { name: isHi ? 'मंगल' : 'Mars', time: '18:19 - 19:19' },
-    { name: isHi ? 'सूर्य' : 'Sun', time: '19:19 - 20:19' },
-    { name: isHi ? 'शुक्र' : 'Venus', time: '20:19 - 21:19' },
-    { name: isHi ? 'बुध' : 'Mercury', time: '21:19 - 22:19' },
-    { name: isHi ? 'चन्द्र' : 'Moon', time: '22:19 - 23:19' },
-    { name: isHi ? 'शनि' : 'Saturn', time: '23:19 - 00:19' },
-    { name: isHi ? 'बृहस्पति' : 'Jupiter', time: '00:19 - 01:19' },
-    { name: isHi ? 'मंगल' : 'Mars', time: '01:19 - 02:19' },
-    { name: isHi ? 'सूर्य' : 'Sun', time: '02:19 - 03:19' },
-    { name: isHi ? 'शुक्र' : 'Venus', time: '03:19 - 04:19' },
-    { name: isHi ? 'बुध' : 'Mercury', time: '04:19 - 05:19' },
-    { name: isHi ? 'चन्द्र' : 'Moon', time: '05:19 - 06:18' },
-  ],
+  hora: {
+    day: [
+      { name: isHi ? 'शुक्र' : 'Venus', time: '06:18 - 07:18' },
+      { name: isHi ? 'बुध' : 'Mercury', time: '07:18 - 08:18' },
+      { name: isHi ? 'चन्द्र' : 'Moon', time: '08:18 - 09:18' },
+      { name: isHi ? 'शनि' : 'Saturn', time: '09:18 - 10:18' },
+      { name: isHi ? 'बृहस्पति' : 'Jupiter', time: '10:18 - 11:18' },
+      { name: isHi ? 'मंगल' : 'Mars', time: '11:18 - 12:18' },
+      { name: isHi ? 'सूर्य' : 'Sun', time: '12:18 - 13:19' },
+      { name: isHi ? 'शुक्र' : 'Venus', time: '13:19 - 14:19' },
+      { name: isHi ? 'बुध' : 'Mercury', time: '14:19 - 15:19' },
+      { name: isHi ? 'चन्द्र' : 'Moon', time: '15:19 - 16:19' },
+      { name: isHi ? 'शनि' : 'Saturn', time: '16:19 - 17:19' },
+      { name: isHi ? 'बृहस्पति' : 'Jupiter', time: '17:19 - 18:19', current: true },
+    ],
+    night: [
+      { name: isHi ? 'मंगल' : 'Mars', time: '18:19 - 19:19' },
+      { name: isHi ? 'सूर्य' : 'Sun', time: '19:19 - 20:19' },
+      { name: isHi ? 'शुक्र' : 'Venus', time: '20:19 - 21:19' },
+      { name: isHi ? 'बुध' : 'Mercury', time: '21:19 - 22:19' },
+      { name: isHi ? 'चन्द्र' : 'Moon', time: '22:19 - 23:19' },
+      { name: isHi ? 'शनि' : 'Saturn', time: '23:19 - 00:19' },
+      { name: isHi ? 'बृहस्पति' : 'Jupiter', time: '00:19 - 01:19' },
+      { name: isHi ? 'मंगल' : 'Mars', time: '01:19 - 02:19' },
+      { name: isHi ? 'सूर्य' : 'Sun', time: '02:19 - 03:19' },
+      { name: isHi ? 'शुक्र' : 'Venus', time: '03:19 - 04:19' },
+      { name: isHi ? 'बुध' : 'Mercury', time: '04:19 - 05:19' },
+      { name: isHi ? 'चन्द्र' : 'Moon', time: '05:19 - 06:18' },
+    ],
+  },
 });
 
 const PanchangScreen = () => {
@@ -951,131 +966,78 @@ const PanchangScreen = () => {
           </>
         )}
 
-        {activeTab === 'choghadiya' && (
-          <View style={styles.tabContentWrap}>
-            <View style={styles.subSectionHeader}>
-              <MaterialCommunityIcons
-                name="weather-sunny"
-                size={14}
-                color={accentColor}
-                style={{ marginRight: 6 }}
-              />
-              <Text style={[styles.subSectionTitle, { color: accentColor }]}>
-                {isHi ? 'दिन का चौघड़िया' : 'Day Choghadiya'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.cardBox,
-                { backgroundColor: cardBg, borderColor: borderCol, marginBottom: 14 },
-              ]}
-            >
-              {muhuratData.choghadiya.day.map((item: any, idx: number) =>
-                renderListItem(item, idx, muhuratData.choghadiya.day.length),
-              )}
-            </View>
+        {(activeTab === 'choghadiya' ||
+          activeTab === 'hora' ||
+          activeTab === 'muhurat' ||
+          activeTab === 'lagna') && (() => {
+          const sectionData = muhuratData[activeTab];
+          const titles: Record<'choghadiya' | 'hora' | 'muhurat' | 'lagna', { day: string; night: string }> = {
+            choghadiya: {
+              day: isHi ? 'दिन का चौघड़िया' : 'Day Choghadiya',
+              night: isHi ? 'रात का चौघड़िया' : 'Night Choghadiya',
+            },
+            hora: {
+              day: isHi ? 'दिन की होरा' : 'Day Hora',
+              night: isHi ? 'रात की होरा' : 'Night Hora',
+            },
+            muhurat: {
+              day: isHi ? 'दिन के मुहूर्त' : 'Day Muhurat',
+              night: isHi ? 'रात के मुहूर्त' : 'Night Muhurat',
+            },
+            lagna: {
+              day: isHi ? 'दिन का लग्न' : 'Day Lagna',
+              night: isHi ? 'रात का लग्न' : 'Night Lagna',
+            },
+          };
+          const labelPair = titles[activeTab];
+          return (
+            <View style={styles.tabContentWrap}>
+              <View style={styles.subSectionHeader}>
+                <MaterialCommunityIcons
+                  name="weather-sunny"
+                  size={14}
+                  color={accentColor}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.subSectionTitle, { color: accentColor }]}>
+                  {labelPair.day}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.cardBox,
+                  { backgroundColor: cardBg, borderColor: borderCol, marginBottom: 14 },
+                ]}
+              >
+                {sectionData.day.map((item: any, idx: number) =>
+                  renderListItem(item, idx, sectionData.day.length),
+                )}
+              </View>
 
-            <View style={styles.subSectionHeader}>
-              <MaterialCommunityIcons
-                name="weather-night"
-                size={14}
-                color={accentColor}
-                style={{ marginRight: 6 }}
-              />
-              <Text style={[styles.subSectionTitle, { color: accentColor }]}>
-                {isHi ? 'रात का चौघड़िया' : 'Night Choghadiya'}
-              </Text>
+              <View style={styles.subSectionHeader}>
+                <MaterialCommunityIcons
+                  name="weather-night"
+                  size={14}
+                  color={accentColor}
+                  style={{ marginRight: 6 }}
+                />
+                <Text style={[styles.subSectionTitle, { color: accentColor }]}>
+                  {labelPair.night}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.cardBox,
+                  { backgroundColor: cardBg, borderColor: borderCol },
+                ]}
+              >
+                {sectionData.night.map((item: any, idx: number) =>
+                  renderListItem(item, idx, sectionData.night.length),
+                )}
+              </View>
             </View>
-            <View
-              style={[
-                styles.cardBox,
-                { backgroundColor: cardBg, borderColor: borderCol },
-              ]}
-            >
-              {muhuratData.choghadiya.night.map((item: any, idx: number) =>
-                renderListItem(item, idx, muhuratData.choghadiya.night.length),
-              )}
-            </View>
-          </View>
-        )}
-
-        {activeTab === 'hora' && (
-          <View style={styles.tabContentWrap}>
-            <View style={styles.subSectionHeader}>
-              <MaterialCommunityIcons
-                name="clock-time-four-outline"
-                size={14}
-                color={accentColor}
-                style={{ marginRight: 6 }}
-              />
-              <Text style={[styles.subSectionTitle, { color: accentColor }]}>
-                {isHi ? 'होरा चक्र' : 'Hora Cycle'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.cardBox,
-                { backgroundColor: cardBg, borderColor: borderCol },
-              ]}
-            >
-              {muhuratData.hora.map((item: any, index: number) =>
-                renderListItem(item, index, muhuratData.hora.length),
-              )}
-            </View>
-          </View>
-        )}
-
-        {activeTab === 'muhurat' && (
-          <View style={styles.tabContentWrap}>
-            <View style={styles.subSectionHeader}>
-              <MaterialCommunityIcons
-                name="clock-check-outline"
-                size={14}
-                color={accentColor}
-                style={{ marginRight: 6 }}
-              />
-              <Text style={[styles.subSectionTitle, { color: accentColor }]}>
-                {isHi ? 'शुभ एवं अशुभ मुहूर्त' : 'Auspicious & Inauspicious Muhurats'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.cardBox,
-                { backgroundColor: cardBg, borderColor: borderCol },
-              ]}
-            >
-              {muhuratData.muhurat.map((item: any, index: number) =>
-                renderListItem(item, index, muhuratData.muhurat.length),
-              )}
-            </View>
-          </View>
-        )}
-
-        {activeTab === 'lagna' && (
-          <View style={styles.tabContentWrap}>
-            <View style={styles.subSectionHeader}>
-              <MaterialCommunityIcons
-                name="zodiac-virgo"
-                size={14}
-                color={accentColor}
-                style={{ marginRight: 6 }}
-              />
-              <Text style={[styles.subSectionTitle, { color: accentColor }]}>
-                {isHi ? 'दैनिक लग्न समय' : 'Daily Lagna Timings'}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.cardBox,
-                { backgroundColor: cardBg, borderColor: borderCol },
-              ]}
-            >
-              {muhuratData.lagna.map((item: any, index: number) =>
-                renderListItem(item, index, muhuratData.lagna.length),
-              )}
-            </View>
-          </View>
-        )}
+          );
+        })()}
       </ScrollView>
 
       {/* Location Picker Modal (Flat Maroon/White UI, zero shadows) */}

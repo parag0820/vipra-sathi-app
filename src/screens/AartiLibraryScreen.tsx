@@ -344,58 +344,6 @@ const AartiLibraryScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Interactive Breadcrumb Navigation Strip */}
-      {selectedCategory && (
-        <View style={[styles.breadcrumbStrip, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.breadcrumbContent}>
-            {/* Level 0: आरती */}
-            <TouchableOpacity onPress={() => handleJumpToBreadcrumb(0)} activeOpacity={0.7}>
-              <Text style={[styles.breadcrumbLink, { color: textMuted }]}>आरती</Text>
-            </TouchableOpacity>
-
-            <Icon name="chevron-right" size={11} color={textMuted} style={styles.breadcrumbChevron} />
-
-            {/* Level 1: Category Name */}
-            <TouchableOpacity onPress={() => handleJumpToBreadcrumb(1)} activeOpacity={0.7}>
-              <Text
-                style={[
-                  styles.breadcrumbLink,
-                  {
-                    color: subCategoryStack.length === 0 ? accentColor : textMuted,
-                    fontWeight: subCategoryStack.length === 0 ? '700' : '500',
-                  },
-                ]}
-              >
-                {selectedCategory.categoryName}
-              </Text>
-            </TouchableOpacity>
-
-            {/* Level 2+: Nested Parent Subcategories */}
-            {subCategoryStack.map((sub, idx) => {
-              const isLast = idx === subCategoryStack.length - 1;
-              return (
-                <React.Fragment key={sub._id}>
-                  <Icon name="chevron-right" size={11} color={textMuted} style={styles.breadcrumbChevron} />
-                  <TouchableOpacity onPress={() => handleJumpToBreadcrumb(idx + 2)} activeOpacity={0.7}>
-                    <Text
-                      style={[
-                        styles.breadcrumbLink,
-                        {
-                          color: isLast ? accentColor : textMuted,
-                          fontWeight: isLast ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {sub.subCategoryName || sub.title}
-                    </Text>
-                  </TouchableOpacity>
-                </React.Fragment>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
       {/* Compact Flat Search Bar */}
       <View style={[styles.searchWrapper, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
         <View style={[styles.searchContainer, { backgroundColor: subtleBg, borderColor: borderCol }]}>

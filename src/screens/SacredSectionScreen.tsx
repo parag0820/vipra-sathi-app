@@ -41,8 +41,8 @@ const SECTION_META: Record<
   }
 > = {
   prathna: {
-    titleHi: 'ध्यानमं एवं प्रार्थना',
-    titleEn: 'Dhyanam & Prathna',
+    titleHi: 'ध्यान माला एवं प्रार्थना',
+    titleEn: 'Dhyan Mala & Prathna',
     subtitleHi: 'ध्यान श्लोक, स्तुति एवं प्रातःकालीन प्रार्थना',
     subtitleEn: 'Meditation shlokas & sacred prayers',
     icon: 'meditation',
@@ -256,60 +256,6 @@ const SacredSectionScreen: React.FC = () => {
           )}
         </View>
 
-        {/* Category Filter Strip */}
-        {categories.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            <TouchableOpacity
-              onPress={() => handleSelectCategory('all')}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selectedCategoryId === 'all' ? PRIMARY_MAROON : subtleBg,
-                  borderColor: selectedCategoryId === 'all' ? PRIMARY_MAROON : borderCol,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  { color: selectedCategoryId === 'all' ? '#FFFFFF' : textPrimary },
-                ]}
-              >
-                {isHi ? 'सभी' : 'All'}
-              </Text>
-            </TouchableOpacity>
-
-            {categories.map((cat) => {
-              const active = selectedCategoryId === cat._id;
-              return (
-                <TouchableOpacity
-                  key={cat._id}
-                  onPress={() => handleSelectCategory(cat._id)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? PRIMARY_MAROON : subtleBg,
-                      borderColor: active ? PRIMARY_MAROON : borderCol,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? '#FFFFFF' : textPrimary },
-                    ]}
-                  >
-                    {cat.name}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
       </View>
 
       {loading ? (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,10 @@ import {
   Image,
   ActivityIndicator,
   StatusBar,
+  Modal,
+  Animated,
+  PanResponder,
+  useWindowDimensions,
 } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,6 +42,190 @@ const SacredDetailScreen: React.FC = () => {
   const [mandalam] = useState<MandalamItem | undefined>(mandalamItem);
   const [loading, setLoading] = useState(kind !== 'mandalam' && !initialItem?.completeContent);
   const [fontSize, setFontSize] = useState<number>(TYPOGRAPHY.detailBody);
+  const [zoomedImageUri, setZoomedImageUri] = useState<string | null>(null);
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+
+  // Two-finger pinch-to-zoom & pan state
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const panXAnim = useRef(new Animated.Value(0)).current;
+  const panYAnim = useRef(new Animated.Value(0)).current;
+
+  const gestureRef = useRef({
+    scale: 1,
+    panX: 0,
+    panY: 0,
+    isPinching: false,
+    initialDistance: 0,
+    baseScale: 1,
+    lastTap: 0,
+    startPanX: 0,
+    startPanY: 0,
+  });
+
+  const resetZoomTransform = () => {
+    gestureRef.current.scale = 1;
+    gestureRef.current.panX = 0;
+    gestureRef.current.panY = 0;
+    scaleAnim.setValue(1);
+    panXAnim.setValue(0);
+    panYAnim.setValue(0);
+  };
+
+  const openImageZoom = (uri: string) => {
+    resetZoomTransform();
+    setZoomedImageUri(uri);
+  };
+
+  const clamp = (val: number, min: number, max: number) =>
+    Math.min(Math.max(val, min), max);
+
+  const getTouchDistance = (touches: any[]) => {
+    const dx = touches[0].pageX - touches[1].pageX;
+    const dy = touches[0].pageY - touches[1].pageY;
+    return Math.sqrt(dx * dx + dy * dy);
+  };
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderGrant: (evt) => {
+          const touches = evt.nativeEvent.touches;
+          const g = gestureRef.current;
+
+          if (touches.length === 2) {
+            g.isPinching = true;
+            g.initialDistance = Math.max(getTouchDistance(touches), 1);
+            g.baseScale = g.scale;
+          } else if (touches.length === 1) {
+            g.isPinching = false;
+            g.startPanX = g.panX;
+            g.startPanY = g.panY;
+
+            const now = Date.now();
+            if (now - g.lastTap < 280) {
+              const targetScale = g.scale < 1.8 ? 2 : g.scale < 2.8 ? 3 : g.scale < 3.8 ? 4 : 1;
+              g.scale = targetScale;
+              if (targetScale === 1) {
+                g.panX = 0;
+                g.panY = 0;
+              } else {
+                const maxOffsetX = (winWidth * (targetScale - 1)) / 2;
+                const maxOffsetY = (winHeight * 0.75 * (targetScale - 1)) / 2;
+                g.panX = clamp(g.panX, -maxOffsetX, maxOffsetX);
+                g.panY = clamp(g.panY, -maxOffsetY, maxOffsetY);
+              }
+              Animated.parallel([
+                Animated.spring(scaleAnim, {
+                  toValue: targetScale,
+                  tension: 70,
+                  friction: 10,
+                  useNativeDriver: true,
+                }),
+                Animated.spring(panXAnim, {
+                  toValue: g.panX,
+                  tension: 70,
+                  friction: 10,
+                  useNativeDriver: true,
+                }),
+                Animated.spring(panYAnim, {
+                  toValue: g.panY,
+                  tension: 70,
+                  friction: 10,
+                  useNativeDriver: true,
+                }),
+              ]).start();
+            }
+            g.lastTap = now;
+          }
+        },
+        onPanResponderMove: (evt, gestureState) => {
+          const touches = evt.nativeEvent.touches;
+          const g = gestureRef.current;
+
+          if (touches.length >= 2) {
+            if (!g.isPinching) {
+              g.isPinching = true;
+              g.initialDistance = Math.max(getTouchDistance(touches), 1);
+              g.baseScale = g.scale;
+              return;
+            }
+            const dist = Math.max(getTouchDistance(touches), 1);
+            const rawRatio = dist / g.initialDistance;
+            // Responsive curve so 1x -> 2x -> 3x -> 4x and reverse feel fast & fluid
+            const curvedRatio = Math.pow(rawRatio, 1.55);
+            const prevScale = g.scale;
+            const nextScale = clamp(g.baseScale * curvedRatio, 1, 4);
+
+            g.scale = nextScale;
+            scaleAnim.setValue(nextScale);
+
+            // Smoothly re-center pan as user pinches back down toward 1x
+            if (nextScale <= 1.02) {
+              g.panX = 0;
+              g.panY = 0;
+              panXAnim.setValue(0);
+              panYAnim.setValue(0);
+            } else if (nextScale < prevScale && prevScale > 1.02) {
+              const shrinkRatio = (nextScale - 1) / (prevScale - 1);
+              g.panX *= shrinkRatio;
+              g.panY *= shrinkRatio;
+              panXAnim.setValue(g.panX);
+              panYAnim.setValue(g.panY);
+            }
+          } else if (touches.length === 1) {
+            if (g.isPinching) {
+              // Transition smoothly from 2-finger pinch to 1-finger pan
+              g.isPinching = false;
+              g.startPanX = g.panX - gestureState.dx;
+              g.startPanY = g.panY - gestureState.dy;
+            }
+            if (g.scale > 1.05) {
+              const maxOffsetX = (winWidth * (g.scale - 1)) / 2;
+              const maxOffsetY = (winHeight * 0.75 * (g.scale - 1)) / 2;
+              const nextX = clamp(g.startPanX + gestureState.dx, -maxOffsetX, maxOffsetX);
+              const nextY = clamp(g.startPanY + gestureState.dy, -maxOffsetY, maxOffsetY);
+              g.panX = nextX;
+              g.panY = nextY;
+              panXAnim.setValue(nextX);
+              panYAnim.setValue(nextY);
+            }
+          }
+        },
+        onPanResponderRelease: () => {
+          const g = gestureRef.current;
+          g.isPinching = false;
+          if (g.scale <= 1.08) {
+            g.scale = 1;
+            g.panX = 0;
+            g.panY = 0;
+            Animated.parallel([
+              Animated.spring(scaleAnim, {
+                toValue: 1,
+                tension: 75,
+                friction: 10,
+                useNativeDriver: true,
+              }),
+              Animated.spring(panXAnim, {
+                toValue: 0,
+                tension: 75,
+                friction: 10,
+                useNativeDriver: true,
+              }),
+              Animated.spring(panYAnim, {
+                toValue: 0,
+                tension: 75,
+                friction: 10,
+                useNativeDriver: true,
+              }),
+            ]).start();
+          }
+        },
+      }),
+    [panXAnim, panYAnim, scaleAnim, winHeight, winWidth],
+  );
 
   const screenBg = isDark ? '#121212' : '#FDFBF8';
   const headerBg = isDark ? '#161616' : '#FFFFFF';
@@ -153,13 +341,20 @@ const SacredDetailScreen: React.FC = () => {
                 >
                   <View style={styles.mandalamRow}>
                     {mandalam?.images && mandalam.images.length > 0 && (
-                      <View style={[styles.mandalamThumbBox, { backgroundColor: subtleBg, borderColor: borderCol }]}>
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => openImageZoom(mandalam.images![0])}
+                        style={[styles.mandalamThumbBox, { backgroundColor: subtleBg, borderColor: borderCol }]}
+                      >
                         <Image
                           source={{ uri: mandalam.images[0] }}
                           style={styles.mandalamThumbImg}
                           resizeMode="cover"
                         />
-                      </View>
+                        <View style={styles.zoomHintBadge}>
+                          <Icon name="maximize-2" size={11} color="#FFFFFF" />
+                        </View>
+                      </TouchableOpacity>
                     )}
                     <View style={styles.mandalamTextCol}>
                       <Text
@@ -199,14 +394,16 @@ const SacredDetailScreen: React.FC = () => {
                 <View style={styles.extraImagesCol}>
                   {mandalam.images.slice(1).map((uri, idx) => (
                     <View key={idx} style={styles.mandalamOuterWrap}>
-                      <View
+                      <TouchableOpacity
+                        activeOpacity={0.85}
+                        onPress={() => openImageZoom(uri)}
                         style={[
                           styles.mandalamBorderedCard,
                           { backgroundColor: mandalamCardBg, borderColor: goldBorder, padding: 8 },
                         ]}
                       >
                         <Image source={{ uri }} style={styles.mandalamImg} resizeMode="contain" />
-                      </View>
+                      </TouchableOpacity>
                       <View style={[styles.borderOrnamentPill, { backgroundColor: screenBg }]}>
                         <View style={[styles.ornamentDot, { backgroundColor: goldBorder }]} />
                         <View style={[styles.ornamentDiamond, { backgroundColor: goldBorder }]} />
@@ -246,6 +443,53 @@ const SacredDetailScreen: React.FC = () => {
           )}
         </ScrollView>
       )}
+
+      {/* WhatsApp-Style Full-Screen Image Zoom Modal */}
+      <Modal
+        visible={zoomedImageUri !== null}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setZoomedImageUri(null)}
+      >
+        <View style={styles.zoomModalBackdrop}>
+          <View
+            style={[
+              styles.zoomModalHeader,
+              { paddingTop: Math.max(insets.top, 14) + 6 },
+            ]}
+          >
+            <TouchableOpacity
+              onPress={() => setZoomedImageUri(null)}
+              style={styles.zoomCloseIconBtn}
+              hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            >
+              <Icon name="arrow-left" size={22} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.zoomModalTitle} numberOfLines={1}>
+              {title}
+            </Text>
+          </View>
+
+          <View style={styles.zoomPinchArea} {...panResponder.panHandlers}>
+            {zoomedImageUri && (
+              <Animated.Image
+                source={{ uri: zoomedImageUri }}
+                style={{
+                  width: winWidth,
+                  height: winHeight * 0.75,
+                  transform: [
+                    { translateX: panXAnim },
+                    { translateY: panYAnim },
+                    { scale: scaleAnim },
+                  ],
+                }}
+                resizeMode="contain"
+              />
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -353,6 +597,48 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   emptyMsg: { fontSize: 13, textAlign: 'center', paddingVertical: 16 },
+  zoomHintBadge: {
+    position: 'absolute',
+    right: 5,
+    bottom: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoomModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.96)',
+  },
+  zoomModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingBottom: 12,
+    gap: 12,
+  },
+  zoomCloseIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoomModalTitle: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: TYPOGRAPHY.headerTitle,
+    fontWeight: '700',
+  },
+  zoomPinchArea: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
 });
 
 export default SacredDetailScreen;

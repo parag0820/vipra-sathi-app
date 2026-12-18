@@ -411,57 +411,6 @@ const HawanScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Interactive Breadcrumb Navigation Strip */}
-      {selectedCategory && (
-        <View style={[styles.breadcrumbStrip, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.breadcrumbContent}>
-            <TouchableOpacity onPress={() => handleJumpToBreadcrumb(0)} activeOpacity={0.7}>
-              <Text style={[styles.breadcrumbLink, { color: textMuted }]}>
-                {isHi ? 'हवन' : 'Havan'}
-              </Text>
-            </TouchableOpacity>
-
-            <Icon name="chevron-right" size={11} color={textMuted} style={styles.breadcrumbChevron} />
-
-            <TouchableOpacity onPress={() => handleJumpToBreadcrumb(1)} activeOpacity={0.7}>
-              <Text
-                style={[
-                  styles.breadcrumbLink,
-                  {
-                    color: subCategoryStack.length === 0 && !selectedSubCategory ? accentColor : textMuted,
-                    fontWeight: subCategoryStack.length === 0 && !selectedSubCategory ? '700' : '500',
-                  },
-                ]}
-              >
-                {selectedCategory.name}
-              </Text>
-            </TouchableOpacity>
-
-            {subCategoryStack.map((sub, idx) => {
-              const isLast = idx === subCategoryStack.length - 1 && !selectedSubCategory;
-              return (
-                <React.Fragment key={sub._id}>
-                  <Icon name="chevron-right" size={11} color={textMuted} style={styles.breadcrumbChevron} />
-                  <TouchableOpacity onPress={() => handleJumpToBreadcrumb(idx + 2)} activeOpacity={0.7}>
-                    <Text
-                      style={[
-                        styles.breadcrumbLink,
-                        {
-                          color: isLast ? accentColor : textMuted,
-                          fontWeight: isLast ? '700' : '500',
-                        },
-                      ]}
-                    >
-                      {sub.name}
-                    </Text>
-                  </TouchableOpacity>
-                </React.Fragment>
-              );
-            })}
-          </ScrollView>
-        </View>
-      )}
-
       {/* Search Bar */}
       <View style={[styles.searchWrapper, { backgroundColor: cardBg, borderBottomColor: borderCol }]}>
         <View style={[styles.searchContainer, { backgroundColor: subtleBg, borderColor: borderCol }]}>

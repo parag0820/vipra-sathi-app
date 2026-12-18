@@ -51,20 +51,20 @@ const PANCHANG_ASTRO_SERVICES: QuickServiceItem[] = [
 ];
 
 const POOJA_PATH_SERVICES: QuickServiceItem[] = [
-  { id: 'pooja', labelHi: 'पूजा विधि', labelEn: 'Pooja', screen: 'PoojaLibrary', mciIcon: 'flower-tulip-outline' },
-  { id: 'sankalp', labelHi: 'संकल्प', labelEn: 'Sankalp', screen: 'SacredSection', params: { section: 'sankalp' }, featherIcon: 'file-text' },
   { id: 'mandalam', labelHi: 'मंडलम', labelEn: 'Mandalam', screen: 'Mandalam', mciIcon: 'star-four-points-outline' },
-  { id: 'hawan', labelHi: 'हवन', labelEn: 'Hawan', screen: 'Hawan', mciIcon: 'fire' },
+  { id: 'sankalp', labelHi: 'संकल्प', labelEn: 'Sankalp', screen: 'SacredSection', params: { section: 'sankalp' }, featherIcon: 'file-text' },
+  { id: 'dhyan', labelHi: 'ध्यान माला', labelEn: 'Dhyan Mala', screen: 'SacredSection', params: { section: 'prathna' }, mciIcon: 'meditation' },
+  { id: 'pooja', labelHi: 'पूजा विधि', labelEn: 'Pooja', screen: 'PoojaLibrary', mciIcon: 'flower-tulip-outline' },
   { id: 'stotram', labelHi: 'स्तोत्र', labelEn: 'Stotram', screen: 'StotramLibrary', mciIcon: 'book-open-variant' },
+  { id: 'hawan', labelHi: 'हवन', labelEn: 'Hawan', screen: 'Hawan', mciIcon: 'fire' },
   { id: 'aarti', labelHi: 'आरती', labelEn: 'Aarti', screen: 'AartiLibrary', mciIcon: 'lamp' },
-  { id: 'dhyan', labelHi: 'ध्यानमं', labelEn: 'Dhyanam', screen: 'SacredSection', params: { section: 'prathna' }, mciIcon: 'meditation' },
   { id: 'pushpanjali', labelHi: 'पुष्पांजलि', labelEn: 'Pushpanjali', screen: 'SacredSection', params: { section: 'pushpanjali' }, mciIcon: 'flower-outline' },
 ];
 
 const YAJMAN_WORK_SERVICES: QuickServiceItem[] = [
   { id: 'yajman', labelHi: 'यजमान', labelEn: 'Yajman', screen: 'YajmanList', featherIcon: 'users' },
   { id: 'calendar', labelHi: 'कैलेंडर', labelEn: 'Calendar', screen: 'Calendar', featherIcon: 'calendar' },
-  { id: 'dakshina', labelHi: 'दक्षिणा', labelEn: 'Dakshina', screen: 'DakshinaCalculator', mciIcon: 'calculator-variant-outline' },
+  { id: 'dakshina', labelHi: 'कैलकुलेटर', labelEn: 'Calculator', screen: 'DakshinaCalculator', mciIcon: 'calculator-variant-outline' },
   { id: 'hisab', labelHi: 'आय-व्यय', labelEn: 'Accounts', screen: 'AccountManagerDashboard', mciIcon: 'chart-bar' },
 ];
 
@@ -293,6 +293,7 @@ const HomeScreen = () => {
   const textSecondary = isDark ? '#9CA3AF' : MUTED_TEXT;
   const iconBoxBg = isDark ? '#2B1B1B' : SOFT_ROSE_BG;
   const roseBorder = isDark ? '#5C2424' : '#F2D8D5';
+  const headingYellowBg = isDark ? '#2D2312' : '#FFFBEB';
 
   const tithiText = panchang
     ? `${t(`panchang_screen.paksha.${panchang.pakshaKey}`, isHindi ? 'शुक्ल पक्ष' : 'Shukla')} • ${t(panchang.tithiKey, isHindi ? 'अष्टमी' : 'Ashtami')}`
@@ -388,14 +389,6 @@ const HomeScreen = () => {
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={[styles.iconCircleBtn, { backgroundColor: iconBoxBg }]}
-              onPress={toggleTheme}
-              activeOpacity={0.7}
-            >
-              <Icon name={isDark ? 'sun' : 'moon'} size={16} color={accentColor} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.iconCircleBtn, { backgroundColor: iconBoxBg }]}
               onPress={() => navigation.navigate('Notifications')}
               activeOpacity={0.7}
             >
@@ -416,10 +409,7 @@ const HomeScreen = () => {
         <View style={styles.headerGreetingRow}>
           <View style={styles.greetingTextCol}>
             <Text style={[styles.greetingText, { color: textPrimary }]} numberOfLines={1}>
-              {t('home.namaste', 'नमस्ते')}, {cleanUserName}
-            </Text>
-            <Text style={[styles.dateSubText, { color: textSecondary }]} numberOfLines={1}>
-              {topDateText} • {bottomDateText}
+              {t('home.namaste', 'नमस्ते').replace(/,\s*$/, '')}, {cleanUserName}
             </Text>
           </View>
 
@@ -487,7 +477,7 @@ const HomeScreen = () => {
               <Text style={[styles.omEmblemText, { color: accentColor }]}>ॐ</Text>
             </View>
             {loadingMantra && !spiritualCard ? (
-              <View style={[styles.mantraBannerBody, { justifyContent: 'center', paddingVertical: 6 }]}>
+              <View style={[styles.mantraBannerBody, { justifyContent: 'center', paddingVertical: 5 }]}>
                 <ActivityIndicator size="small" color={accentColor} style={{ alignSelf: 'flex-start' }} />
               </View>
             ) : (
@@ -512,7 +502,7 @@ const HomeScreen = () => {
 
         {/* 2. Aaj ka Panchang (6 items: 3 Left, 3 Right half-and-half) */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 14 }]}>
-          <View style={[styles.cardHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.cardHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <Icon name="calendar" size={14} color={accentColor} />
@@ -589,7 +579,7 @@ const HomeScreen = () => {
 
         {/* 3. Today's Work (आज का कार्य) */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 14 }]}>
-          <View style={[styles.cardHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.cardHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <Icon name="check-square" size={14} color={accentColor} />
@@ -617,46 +607,54 @@ const HomeScreen = () => {
               <Icon name="chevron-right" size={15} color={accentColor} />
             </TouchableOpacity>
           ) : (
-            todaysWork.map((ev, idx) => (
-              <TouchableOpacity
-                key={ev.id}
-                onPress={() => navigation.navigate('Calendar')}
-                activeOpacity={0.75}
-                style={[
-                  styles.workRow,
-                  idx < todaysWork.length - 1 && { borderBottomWidth: 1, borderBottomColor: dividerDynamic },
-                ]}
-              >
-                <View style={styles.workAccentBar} />
-                <Text style={[styles.workTimeCol, { color: textPrimary }]}>
-                  {to24Hour(ev.time)}
-                </Text>
-                <View style={styles.workInfoCol}>
-                  <Text style={[styles.workTitle, { color: textPrimary }]} numberOfLines={1}>
-                    {ev.title}
-                  </Text>
-                  {!!ev.yajmanName && (
-                    <Text style={[styles.workSub, { color: textSecondary }]} numberOfLines={1}>
-                      {ev.yajmanName}
+            todaysWork.map((ev, idx) => {
+              const { dateLabel } = formatEventDate(ev.date);
+              return (
+                <TouchableOpacity
+                  key={ev.id}
+                  onPress={() => navigation.navigate('Calendar')}
+                  activeOpacity={0.75}
+                  style={[
+                    styles.workRow,
+                    idx < todaysWork.length - 1 && { borderBottomWidth: 1, borderBottomColor: dividerDynamic },
+                  ]}
+                >
+                  <View style={styles.workAccentBar} />
+                  <View style={styles.upcomingDateCol}>
+                    <Text style={[styles.upcomingDateText, { color: textPrimary }]} numberOfLines={1}>
+                      {dateLabel}
                     </Text>
-                  )}
-                </View>
-                <View style={[styles.statusPill, { backgroundColor: iconBoxBg }]}>
-                  <Text style={[styles.statusPillText, { color: accentColor }]}>
-                    {ev.status === 'done'
-                      ? isHindi ? 'पूर्ण' : 'Done'
-                      : isHindi ? 'तैयारी बाकी' : 'Pending'}
-                  </Text>
-                </View>
-                <Icon name="chevron-right" size={15} color={textSecondary} />
-              </TouchableOpacity>
-            ))
+                    <Text style={[styles.upcomingDayText, { color: textSecondary }]} numberOfLines={1}>
+                      {to24Hour(ev.time)}
+                    </Text>
+                  </View>
+                  <View style={styles.workInfoCol}>
+                    <Text style={[styles.workTitle, { color: textPrimary }]} numberOfLines={1}>
+                      {ev.title}
+                    </Text>
+                    {!!ev.yajmanName && (
+                      <Text style={[styles.workSub, { color: textSecondary }]} numberOfLines={1}>
+                        {ev.yajmanName}
+                      </Text>
+                    )}
+                  </View>
+                  <View style={[styles.statusPill, { backgroundColor: iconBoxBg }]}>
+                    <Text style={[styles.statusPillText, { color: accentColor }]}>
+                      {ev.status === 'done'
+                        ? isHindi ? 'पूर्ण' : 'Done'
+                        : isHindi ? 'तैयारी बाकी' : 'Pending'}
+                    </Text>
+                  </View>
+                  <Icon name="chevron-right" size={15} color={textSecondary} />
+                </TouchableOpacity>
+              );
+            })
           )}
         </View>
 
         {/* 4. Upcoming Work (आने वाले काम — Calendar Saved Data) */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 16 }]}>
-          <View style={[styles.cardHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.cardHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <Icon name="calendar" size={14} color={accentColor} />
@@ -685,7 +683,7 @@ const HomeScreen = () => {
             </TouchableOpacity>
           ) : (
             upcomingWork.map((ev, idx) => {
-              const { dateLabel, dayLabel } = formatEventDate(ev.date);
+              const { dateLabel } = formatEventDate(ev.date);
               return (
                 <TouchableOpacity
                   key={ev.id}
@@ -702,16 +700,18 @@ const HomeScreen = () => {
                       {dateLabel}
                     </Text>
                     <Text style={[styles.upcomingDayText, { color: textSecondary }]} numberOfLines={1}>
-                      {dayLabel}
+                      {to24Hour(ev.time)}
                     </Text>
                   </View>
                   <View style={styles.workInfoCol}>
                     <Text style={[styles.workTitle, { color: textPrimary }]} numberOfLines={1}>
                       {ev.title}
                     </Text>
-                    <Text style={[styles.workSub, { color: textSecondary }]} numberOfLines={1}>
-                      {ev.yajmanName || to24Hour(ev.time)}
-                    </Text>
+                    {!!ev.yajmanName && (
+                      <Text style={[styles.workSub, { color: textSecondary }]} numberOfLines={1}>
+                        {ev.yajmanName}
+                      </Text>
+                    )}
                   </View>
                   <Icon name="chevron-right" size={15} color={textSecondary} />
                 </TouchableOpacity>
@@ -732,7 +732,7 @@ const HomeScreen = () => {
 
         {/* 5A. Panchang & Jyotish */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 12 }]}>
-          <View style={[styles.groupHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.groupHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <MaterialCommunityIcons name="orbit" size={14} color={accentColor} />
@@ -752,7 +752,7 @@ const HomeScreen = () => {
 
         {/* 5B. Pooja & Path */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 12 }]}>
-          <View style={[styles.groupHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.groupHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <MaterialCommunityIcons name="flower-tulip-outline" size={14} color={accentColor} />
@@ -772,7 +772,7 @@ const HomeScreen = () => {
 
         {/* 5C. Pooja ki Taiyari (Samagri) */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 12 }]}>
-          <View style={[styles.groupHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.groupHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <Icon name="shopping-cart" size={14} color={accentColor} />
@@ -804,7 +804,7 @@ const HomeScreen = () => {
 
         {/* 5D. Yajman & Work */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 14 }]}>
-          <View style={[styles.groupHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.groupHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <Icon name="users" size={14} color={accentColor} />
@@ -822,91 +822,9 @@ const HomeScreen = () => {
           {renderServiceTiles(YAJMAN_WORK_SERVICES, 4)}
         </View>
 
-        {/* 6. Agli Pooja ki Taiyari (Next Pooja Preparation Card) */}
-        <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 14 }]}>
-          <View style={[styles.cardHeaderRow, { borderBottomColor: dividerDynamic }]}>
-            <View style={styles.cardHeaderLeft}>
-              <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
-                <Icon name="calendar" size={14} color={accentColor} />
-              </View>
-              <Text style={[styles.cardHeaderTitle, { color: textPrimary }]}>
-                {isHindi ? 'अगली पूजा की तैयारी' : 'Next Pooja Preparation'}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.prepBody}>
-            <View style={styles.prepTopLine}>
-              <View style={styles.workAccentBar} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.prepEventTitle, { color: textPrimary }]} numberOfLines={1}>
-                  {nextPoojaEvent
-                    ? `${nextPoojaEvent.title}${nextPoojaEvent.yajmanName ? ` • ${nextPoojaEvent.yajmanName}` : ''}`
-                    : isHindi
-                    ? 'गृह प्रवेश पूजा • शर्मा परिवार'
-                    : 'Griha Pravesh Pooja • Sharma Family'}
-                </Text>
-                <Text style={[styles.prepEventTime, { color: textSecondary }]}>
-                  {nextPoojaEvent
-                    ? `${formatEventDate(nextPoojaEvent.date).dateLabel} • ${to24Hour(nextPoojaEvent.time)}`
-                    : isHindi ? 'कल • 09:00' : 'Tomorrow • 09:00'}
-                </Text>
-              </View>
-            </View>
-
-            {[
-              { key: 'yajman' as const, label: isHindi ? 'यजमान विवरण' : 'Yajman Details' },
-              { key: 'samagri' as const, label: isHindi ? 'सामग्री सूची' : 'Samagri List' },
-              { key: 'vidhi' as const, label: isHindi ? 'विधि और मंत्र' : 'Vidhi & Mantra' },
-            ].map((chk) => {
-              const checked = prepChecks[chk.key];
-              return (
-                <TouchableOpacity
-                  key={chk.key}
-                  onPress={() => setPrepChecks((prev) => ({ ...prev, [chk.key]: !prev[chk.key] }))}
-                  activeOpacity={0.7}
-                  style={styles.prepCheckRow}
-                >
-                  <View
-                    style={[
-                      styles.prepCheckBox,
-                      {
-                        backgroundColor: checked ? (isDark ? '#14532D' : '#DCFCE7') : 'transparent',
-                        borderColor: checked ? (isDark ? '#22C55E' : '#86EFAC') : borderDynamic,
-                      },
-                    ]}
-                  >
-                    {checked && <Icon name="check" size={11} color={isDark ? '#4ADE80' : '#15803D'} />}
-                  </View>
-                  <Text style={[styles.prepCheckLabel, { color: textPrimary }]}>{chk.label}</Text>
-                  {checked ? (
-                    <Icon name="check" size={14} color={isDark ? '#4ADE80' : '#15803D'} />
-                  ) : (
-                    <View style={[styles.pendingTag, { backgroundColor: iconBoxBg, borderColor: roseBorder }]}>
-                      <Text style={[styles.pendingTagText, { color: accentColor }]}>
-                        {isHindi ? 'बाकी' : 'Pending'}
-                      </Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
-
-            <TouchableOpacity
-              style={[styles.prepCtaBtn, { backgroundColor: PRIMARY_MAROON }]}
-              onPress={() => navigation.navigate('Samagri')}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.prepCtaText}>
-                {isHindi ? 'तैयारी खोलें ›' : 'Open Preparation ›'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
         {/* 7. Yajman Section */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 14 }]}>
-          <View style={[styles.cardHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.cardHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <Icon name="users" size={14} color={accentColor} />
@@ -948,7 +866,7 @@ const HomeScreen = () => {
 
         {/* 8. Aaj ka / Monthly 30 Days Hisab */}
         <View style={[styles.card, { backgroundColor: surfaceBg, borderColor: borderDynamic, marginBottom: 14 }]}>
-          <View style={[styles.cardHeaderRow, { borderBottomColor: dividerDynamic }]}>
+          <View style={[styles.cardHeaderRow, { backgroundColor: headingYellowBg, borderBottomColor: dividerDynamic }]}>
             <View style={styles.cardHeaderLeft}>
               <View style={[styles.smallIconBox, { backgroundColor: iconBoxBg }]}>
                 <MaterialCommunityIcons name="calculator-variant-outline" size={14} color={accentColor} />
@@ -1146,9 +1064,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: 12,
     borderWidth: 1,
-    padding: 12,
-    marginBottom: 14,
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginBottom: 7,
+    gap: 10,
   },
   omEmblemBox: {
     width: 46,

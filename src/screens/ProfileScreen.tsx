@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,17 +13,28 @@ import {
   KeyboardAvoidingView,
   Platform,
   useWindowDimensions,
+  Linking,
+  ActivityIndicator,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTranslation } from 'react-i18next';
+import Svg, { Rect, Text as SvgText, Circle, Line, Image as SvgImage } from 'react-native-svg';
 import { useTheme } from '../theme/ThemeContext';
+import { TYPOGRAPHY } from '../theme/typography';
 import { Feather as Icon, MaterialCommunityIcons } from '@expo/vector-icons';
 import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import QRCode from 'react-native-qrcode-svg';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import { AppNotify } from '../utils/appNotify';
-import { WhatsAppQrCard } from '../components/WhatsAppQrCard';
+import { buildProfileLink, buildWhatsAppLink } from '../components/WhatsAppQrCard';
+import { useAuth } from '../context/AuthContext';
+import { authApi } from '../api/auth';
 
 export interface UserProfileData {
   avatarUri: string;
@@ -35,37 +46,52 @@ export interface UserProfileData {
   gotra: string;
   specialization: string;
   loginMobile: string;
-  whatsappMobile?: string;
+  companyName?: string;
+  companyLogoUri?: string;
   profileUsername?: string;
+  websiteUrl?: string;
   email: string;
   city: string;
   state: string;
   address: string;
 }
 
-const DEFAULT_PROFILE: UserProfileData = {
+const EMPTY_PROFILE: UserProfileData = {
   avatarUri: '',
-  avatarText: 'रश',
-  prefix: 'पं.',
-  fullName: 'राजेश शर्मा',
-  dob: '12 मई 1985',
-  gender: 'पुरुष',
-  gotra: 'भारद्वाज',
-  specialization: 'वैदिक कर्मकांड, ज्योतिष',
-  loginMobile: '+91 ••••••• 4821',
-  whatsappMobile: '',
+  avatarText: '',
+  prefix: '',
+  fullName: '',
+  dob: '',
+  gender: '',
+  gotra: '',
+  specialization: '',
+  loginMobile: '',
+  companyName: '',
+  companyLogoUri: '',
   profileUsername: '',
-  email: 'rajesh.sharma108@gmail.com',
-  city: 'वाराणसी',
-  state: 'उत्तर प्रदेश',
-  address: 'दशाश्वमेध, वाराणसी',
+  websiteUrl: '',
+  email: '',
+  city: '',
+  state: '',
+  address: '',
 };
 
-const PROFILE_STORAGE_KEY = '@user_profile_data';
+const getProfileStorageKey = (userId?: string) =>
+  userId ? `@user_profile_data_${userId}` : '@user_profile_data';
 
-const GENDER_OPTIONS = ['पुरुष', 'महिला', 'अन्य'];
+const computeInitials = (name?: string): string => {
+  if (!name?.trim()) return '';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  return parts[0].slice(0, 2).toUpperCase();
+};
 
-const SPECIALIZATION_OPTIONS = [
+const GENDER_OPTIONS_HI = ['पुरुष', 'महिला', 'अन्य'];
+const GENDER_OPTIONS_EN = ['Male', 'Female', 'Other'];
+
+const SPECIALIZATION_OPTIONS_HI = [
   'वैदिक कर्मकांड, ज्योतिष',
   'कर्मकांड एवं अनुष्ठान',
   'ज्योतिष एवं कुंडली',
@@ -74,8 +100,17 @@ const SPECIALIZATION_OPTIONS = [
   'विवाह एवं संस्कार',
   'अन्य',
 ];
+const SPECIALIZATION_OPTIONS_EN = [
+  'Vedic Karmakand & Astrology',
+  'Karmakand & Rituals',
+  'Astrology & Kundali',
+  'Vastu Shastra',
+  'Katha & Pravachan',
+  'Vivah & Sanskar',
+  'Other',
+];
 
-const STATE_OPTIONS = [
+const STATE_OPTIONS_HI = [
   'उत्तर प्रदेश',
   'बिहार',
   'मध्य प्रदेश',
@@ -90,6 +125,21 @@ const STATE_OPTIONS = [
   'पश्चिम बंगाल',
   'अन्य',
 ];
+const STATE_OPTIONS_EN = [
+  'Uttar Pradesh',
+  'Bihar',
+  'Madhya Pradesh',
+  'Rajasthan',
+  'Uttarakhand',
+  'Delhi',
+  'Maharashtra',
+  'Gujarat',
+  'Haryana',
+  'Jharkhand',
+  'Chhattisgarh',
+  'West Bengal',
+  'Other',
+];
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -97,14 +147,26 @@ const ProfileScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const insets = useSafeAreaInsets();
   const { colors, isDark } = useTheme();
+  const { i18n } = useTranslation();
+  const isHi = i18n.language === 'hi' || i18n.language?.startsWith('hi');
   const { width } = useWindowDimensions();
+  const { user, isAuthenticated, isGuest } = useAuth();
 
   // Responsive device checks
   const isTablet = width >= 600;
   const isLargeTablet = width >= 840;
 
-  // Profile Form state
-  const [profile, setProfile] = useState<UserProfileData>(DEFAULT_PROFILE);
+  // View vs Edit mode
+  const [isEditing, setIsEditing] = useState(false);
+  const [qrTab, setQrTab] = useState<'profile' | 'whatsapp'>('profile');
+  const [exportingType, setExportingType] = useState<'image' | 'pdf' | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [exportQrDataUri, setExportQrDataUri] = useState<string>('');
+  const qrRef = useRef<any>(null);
+  const exportCardSvgRef = useRef<any>(null);
+
+  // Profile Form state (populated from API /auth/get-by-id/:id — no dummy data)
+  const [profile, setProfile] = useState<UserProfileData>(EMPTY_PROFILE);
 
   // Dropdown selector modal states
   const [dropdownType, setDropdownType] = useState<'gender' | 'specialization' | 'state' | 'dob' | null>(null);
@@ -115,18 +177,83 @@ const ProfileScreen = () => {
   const [otpStep, setOtpStep] = useState(false);
   const [enteredOtp, setEnteredOtp] = useState('');
 
-  // Load saved profile data
+  // Load profile from /auth/get-by-id/:id using logged-in userId (no static/dummy data)
   useEffect(() => {
-    AsyncStorage.getItem(PROFILE_STORAGE_KEY).then(saved => {
-      if (saved) {
-        try {
-          setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(saved) });
-        } catch (e) {
-          console.error('Failed to parse user profile', e);
+    let active = true;
+
+    const loadUserProfile = async () => {
+      if (!isAuthenticated || isGuest || !user?.id) {
+        if (active) {
+          setProfile(EMPTY_PROFILE);
+          setLoadingProfile(false);
         }
+        return;
       }
-    });
-  }, []);
+
+      setLoadingProfile(true);
+      const storageKey = getProfileStorageKey(user.id);
+      let cachedLocal: Partial<UserProfileData> = {};
+      try {
+        const saved = await AsyncStorage.getItem(storageKey);
+        if (saved) cachedLocal = JSON.parse(saved);
+      } catch {
+        // ignore cache error
+      }
+
+      const baseFromAuth: UserProfileData = {
+        ...EMPTY_PROFILE,
+        ...cachedLocal,
+        fullName: user.fullName || user.displayName || cachedLocal.fullName || '',
+        email: user.email || cachedLocal.email || '',
+        loginMobile: user.mobileNumber || cachedLocal.loginMobile || '',
+        avatarText: computeInitials(user.fullName || user.displayName || cachedLocal.fullName),
+      };
+      if (active) setProfile(baseFromAuth);
+
+      try {
+        const res = await authApi.getById(user.id);
+        const apiUser = res?.data?.user || res?.user || res?.data || res;
+        if (active && apiUser && typeof apiUser === 'object') {
+          const resolvedName =
+            apiUser.fullName ||
+            apiUser.displayName ||
+            apiUser.name ||
+            baseFromAuth.fullName;
+          const merged: UserProfileData = {
+            ...baseFromAuth,
+            fullName: resolvedName || '',
+            email: apiUser.email ?? baseFromAuth.email,
+            loginMobile: apiUser.mobileNumber || apiUser.mobile || baseFromAuth.loginMobile,
+            prefix: apiUser.prefix ?? baseFromAuth.prefix,
+            dob: apiUser.dob ?? baseFromAuth.dob,
+            gender: apiUser.gender ?? baseFromAuth.gender,
+            gotra: apiUser.gotra ?? baseFromAuth.gotra,
+            specialization: apiUser.specialization ?? baseFromAuth.specialization,
+            city: apiUser.city ?? baseFromAuth.city,
+            state: apiUser.state ?? baseFromAuth.state,
+            address: apiUser.address ?? baseFromAuth.address,
+            companyName: apiUser.companyName ?? baseFromAuth.companyName,
+            companyLogoUri: apiUser.companyLogoUri ?? baseFromAuth.companyLogoUri,
+            profileUsername: apiUser.profileUsername ?? baseFromAuth.profileUsername,
+            websiteUrl: apiUser.websiteUrl ?? baseFromAuth.websiteUrl,
+            avatarUri: apiUser.avatarUri || apiUser.avatar || baseFromAuth.avatarUri,
+            avatarText: computeInitials(resolvedName),
+          };
+          setProfile(merged);
+          await AsyncStorage.setItem(storageKey, JSON.stringify(merged));
+        }
+      } catch (e) {
+        console.warn('Failed to fetch /auth/get-by-id:', e);
+      } finally {
+        if (active) setLoadingProfile(false);
+      }
+    };
+
+    loadUserProfile();
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, isGuest, user?.id, user?.fullName, user?.displayName, user?.email, user?.mobileNumber]);
 
   // Update profile field helper
   const updateField = <K extends keyof UserProfileData>(field: K, value: UserProfileData[K]) => {
@@ -139,10 +266,23 @@ const ProfileScreen = () => {
       const res = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
       if (res.assets && res.assets.length > 0 && res.assets[0].uri) {
         updateField('avatarUri', res.assets[0].uri);
-        AppNotify.show({ type: 'success', text1: 'फ़ोटो चुनी गई' });
+        AppNotify.show({ type: 'success', text1: isHi ? 'फ़ोटो चुनी गई' : 'Photo selected' });
       }
     } catch (e) {
       console.error('Failed to pick profile photo', e);
+    }
+  };
+
+  // Pick company/digital card logo from gallery
+  const handlePickCompanyLogo = async () => {
+    try {
+      const res = await launchImageLibrary({ mediaType: 'photo', quality: 0.8 });
+      if (res.assets && res.assets.length > 0 && res.assets[0].uri) {
+        updateField('companyLogoUri', res.assets[0].uri);
+        AppNotify.show({ type: 'success', text1: isHi ? 'लोगो चुना गया' : 'Logo selected' });
+      }
+    } catch (e) {
+      console.error('Failed to pick logo', e);
     }
   };
 
@@ -151,55 +291,211 @@ const ProfileScreen = () => {
     if (!profile.fullName.trim()) {
       AppNotify.show({
         type: 'error',
-        text1: 'पूरा नाम आवश्यक है',
-        text2: 'कृपया अपना नाम दर्ज करें।',
+        text1: isHi ? 'पूरा नाम आवश्यक है' : 'Full Name Required',
+        text2: isHi ? 'कृपया अपना नाम दर्ज करें।' : 'Please enter your full name.',
       });
       return;
     }
 
     try {
-      await AsyncStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+      const storageKey = getProfileStorageKey(user?.id);
+      const updatedProfile: UserProfileData = {
+        ...profile,
+        avatarText: computeInitials(profile.fullName),
+      };
+      if (isAuthenticated && !isGuest && user?.id) {
+        try {
+          await authApi.updateById(user.id, {
+            fullName: updatedProfile.fullName,
+            displayName: updatedProfile.fullName,
+            email: updatedProfile.email,
+            prefix: updatedProfile.prefix,
+            dob: updatedProfile.dob,
+            gender: updatedProfile.gender,
+            gotra: updatedProfile.gotra,
+            specialization: updatedProfile.specialization,
+            city: updatedProfile.city,
+            state: updatedProfile.state,
+            address: updatedProfile.address,
+            companyName: updatedProfile.companyName,
+            profileUsername: updatedProfile.profileUsername,
+            websiteUrl: updatedProfile.websiteUrl,
+          });
+        } catch {
+          // Persist locally if optional fields aren't supported on update endpoint
+        }
+      }
+      await AsyncStorage.setItem(storageKey, JSON.stringify(updatedProfile));
+      setProfile(updatedProfile);
+      setIsEditing(false);
       AppNotify.show({
         type: 'success',
-        text1: 'बदलाव सहेजे गए',
-        text2: 'आपकी प्रोफाइल जानकारी सफलतापूर्वक सहेज ली गई है।',
+        text1: isHi ? 'बदलाव सहेजे गए' : 'Changes Saved',
+        text2: isHi
+          ? 'आपकी प्रोफाइल जानकारी सफलतापूर्वक सहेज ली गई है।'
+          : 'Your profile details have been saved successfully.',
       });
     } catch (e) {
       console.error('Failed to save profile', e);
-      AppNotify.show({ type: 'error', text1: 'त्रुटि', text2: 'सहेजने में असमर्थ।' });
+      AppNotify.show({
+        type: 'error',
+        text1: isHi ? 'त्रुटि' : 'Error',
+        text2: isHi ? 'सहेजने में असमर्थ।' : 'Unable to save changes.',
+      });
     }
   };
 
   // Handle Mobile Number Change
   const handleRequestOtp = () => {
     if (!newMobileNumber.trim() || newMobileNumber.length < 10) {
-      AppNotify.show({ type: 'error', text1: 'कृपया सही मोबाइल नंबर दर्ज करें' });
+      AppNotify.show({
+        type: 'error',
+        text1: isHi ? 'कृपया सही मोबाइल नंबर दर्ज करें' : 'Please enter a valid mobile number',
+      });
       return;
     }
     setOtpStep(true);
-    AppNotify.show({ type: 'info', text1: 'OTP भेजा गया', text2: 'आपके नए नंबर पर 6 अंकों का OTP भेजा गया है।' });
+    AppNotify.show({
+      type: 'info',
+      text1: isHi ? 'OTP भेजा गया' : 'OTP Sent',
+      text2: isHi ? 'आपके नए नंबर पर 6 अंकों का OTP भेजा गया है।' : 'A 6-digit OTP has been sent to your new number.',
+    });
   };
 
   const handleVerifyOtp = () => {
     if (enteredOtp.length < 4) {
-      AppNotify.show({ type: 'error', text1: 'कृपया सही OTP दर्ज करें' });
+      AppNotify.show({
+        type: 'error',
+        text1: isHi ? 'कृपया सही OTP दर्ज करें' : 'Please enter a valid OTP',
+      });
       return;
     }
     const masked = `+91 ••••••• ${newMobileNumber.slice(-4)}`;
     updateField('loginMobile', masked);
-    if (!profile.whatsappMobile) {
-      updateField('whatsappMobile', newMobileNumber);
-    }
     setIsChangeMobileModalOpen(false);
     setOtpStep(false);
     setNewMobileNumber('');
     setEnteredOtp('');
-    AppNotify.show({ type: 'success', text1: 'मोबाइल नंबर अपडेट हुआ', text2: 'नया मोबाइल नंबर सफलतापूर्वक सत्यापित हो गया।' });
+    AppNotify.show({
+      type: 'success',
+      text1: isHi ? 'मोबाइल नंबर अपडेट हुआ' : 'Mobile Number Updated',
+      text2: isHi ? 'नया मोबाइल नंबर सफलतापूर्वक सत्यापित हो गया।' : 'New mobile number verified successfully.',
+    });
   };
 
   // Display Name combining prefix and full name
-  const headerDisplayName = `${profile.prefix ? profile.prefix + ' ' : ''}${profile.fullName}`;
+  const headerDisplayName =
+    `${profile.prefix ? profile.prefix + ' ' : ''}${profile.fullName}`.trim() ||
+    (isHi ? 'प्रोफ़ाइल' : 'Profile');
   const maroonColor = isDark ? '#FCA5A5' : '#991B1B';
+  const websiteLink =
+    profile.websiteUrl?.trim() ||
+    buildProfileLink(profile.profileUsername || '', profile.fullName);
+  const whatsappLink = buildWhatsAppLink(
+    profile.loginMobile || '',
+    `Namaste ${headerDisplayName}, I connected via Vipra Saarthi.`,
+  );
+  const activeQrValue =
+    qrTab === 'whatsapp' && whatsappLink ? whatsappLink : websiteLink;
+  const fullLocationText = [profile.address, profile.city, profile.state].filter(Boolean).join(', ');
+
+  const handleExportImage = async () => {
+    if (!qrRef.current || exportingType) return;
+    setExportingType('image');
+    qrRef.current.toDataURL((qrBase64: string) => {
+      const dataUri = `data:image/png;base64,${qrBase64}`;
+      setExportQrDataUri(dataUri);
+      setTimeout(() => {
+        if (!exportCardSvgRef.current) {
+          setExportingType(null);
+          return;
+        }
+        exportCardSvgRef.current.toDataURL(async (cardBase64: string) => {
+          try {
+            const file = new File(Paths.cache, `vipra-digital-profile-${Date.now()}.png`);
+            file.write(cardBase64, { encoding: 'base64' });
+            const canShare = await Sharing.isAvailableAsync();
+            if (canShare) {
+              await Sharing.shareAsync(file.uri, {
+                mimeType: 'image/png',
+                UTI: '.png',
+                dialogTitle: `${headerDisplayName} - Digital Profile`,
+              });
+            } else {
+              AppNotify.show({
+                type: 'info',
+                text1: isHi ? 'इमेज सहेजी गई' : 'Image Saved',
+                text2: file.uri,
+              });
+            }
+          } catch (e) {
+            console.error('Image export failed:', e);
+            AppNotify.show({
+              type: 'error',
+              text1: isHi ? 'त्रुटि' : 'Error',
+              text2: isHi ? 'इमेज एक्सपोर्ट नहीं हो सकी।' : 'Could not export image.',
+            });
+          } finally {
+            setExportingType(null);
+          }
+        });
+      }, 120);
+    });
+  };
+
+  const handleExportPdf = async () => {
+    if (!qrRef.current || exportingType) return;
+    setExportingType('pdf');
+    qrRef.current.toDataURL(async (base64Data: string) => {
+      try {
+        const html = `
+          <html>
+            <body style="font-family: sans-serif; margin: 0; padding: 32px; background: #FDFBF8; color: #1F2937;">
+              <div style="max-width: 520px; margin: 0 auto; border: 1px solid #EAE6DF; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
+                <div style="background: #8B1D1D; color: #FFFFFF; padding: 24px; text-align: center;">
+                  <div style="font-size: 12px; letter-spacing: 1px; opacity: 0.9; margin-bottom: 6px;">${profile.companyName?.trim() || (isHi ? 'विप्र सारथी • डिजिटल प्रोफाइल' : 'Vipra Saarthi • Digital Profile')}</div>
+                  <h1 style="margin: 0; font-size: 22px;">${headerDisplayName}</h1>
+                  <p style="margin: 6px 0 0; font-size: 13px; opacity: 0.9;">${profile.specialization || ''}</p>
+                </div>
+                <div style="padding: 22px;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    ${profile.companyName ? `<tr><td style="padding: 6px 0; color: #6B7280;">${isHi ? 'संस्थान / कंपनी' : 'Organization'}</td><td style="padding: 6px 0; font-weight: 600; text-align: right;">${profile.companyName}</td></tr>` : ''}
+                    ${profile.gotra ? `<tr><td style="padding: 6px 0; color: #6B7280;">${isHi ? 'गोत्र' : 'Gotra'}</td><td style="padding: 6px 0; font-weight: 600; text-align: right;">${profile.gotra}</td></tr>` : ''}
+                    ${profile.loginMobile ? `<tr><td style="padding: 6px 0; color: #6B7280;">${isHi ? 'संपर्क' : 'Contact'}</td><td style="padding: 6px 0; font-weight: 600; text-align: right;">${profile.loginMobile}</td></tr>` : ''}
+                    ${profile.email ? `<tr><td style="padding: 6px 0; color: #6B7280;">${isHi ? 'ईमेल' : 'Email'}</td><td style="padding: 6px 0; font-weight: 600; text-align: right;">${profile.email}</td></tr>` : ''}
+                    ${fullLocationText ? `<tr><td style="padding: 6px 0; color: #6B7280;">${isHi ? 'स्थान' : 'Location'}</td><td style="padding: 6px 0; font-weight: 600; text-align: right;">${fullLocationText}</td></tr>` : ''}
+                    <tr><td style="padding: 6px 0; color: #6B7280;">${isHi ? 'वेबसाइट' : 'Website'}</td><td style="padding: 6px 0; font-weight: 600; text-align: right; color: #8B1D1D;">${websiteLink}</td></tr>
+                  </table>
+                  <div style="text-align: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid #F3EFEA;">
+                    <img src="data:image/png;base64,${base64Data}" style="width: 170px; height: 170px;" />
+                    <div style="font-size: 11px; color: #6B7280; margin-top: 6px;">${isHi ? 'स्कैन करें' : 'Scan'} • ${activeQrValue.split('?')[0]}</div>
+                  </div>
+                </div>
+              </div>
+            </body>
+          </html>
+        `;
+        const { uri } = await Print.printToFileAsync({ html });
+        const canShare = await Sharing.isAvailableAsync();
+        if (canShare) {
+          await Sharing.shareAsync(uri, {
+            mimeType: 'application/pdf',
+            UTI: '.pdf',
+            dialogTitle: `${headerDisplayName} - Digital Profile PDF`,
+          });
+        }
+      } catch (e) {
+        console.error('PDF export failed:', e);
+        AppNotify.show({
+          type: 'error',
+          text1: isHi ? 'त्रुटि' : 'Error',
+          text2: isHi ? 'PDF एक्सपोर्ट नहीं हो सकी।' : 'Could not export PDF.',
+        });
+      } finally {
+        setExportingType(null);
+      }
+    });
+  };
 
   return (
     <View
@@ -226,7 +522,7 @@ const ProfileScreen = () => {
       >
         <View style={styles.headerInnerRow}>
           <TouchableOpacity
-            onPress={() => navigation.goBack()}
+            onPress={() => (isEditing ? setIsEditing(false) : navigation.goBack())}
             style={styles.backButton}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
@@ -235,7 +531,9 @@ const ProfileScreen = () => {
 
           <View style={styles.headerTitleGroup}>
             <Text style={[styles.headerTitle, { color: maroonColor }]}>
-              मेरी प्रोफाइल
+              {isEditing
+                ? isHi ? 'प्रोफाइल संपादित करें' : 'Edit Profile'
+                : isHi ? 'डिजिटल प्रोफाइल' : 'Digital Profile'}
             </Text>
             <Text
               style={[
@@ -243,8 +541,102 @@ const ProfileScreen = () => {
                 { color: isDark ? '#9CA3AF' : '#6B7280' },
               ]}
             >
-              अपनी व्यक्तिगत जानकारी देखें और बदलें
+              {isEditing
+                ? isHi ? 'सामान्य और प्रोफेशनल विवरण अपडेट करें' : 'Update personal & professional details'
+                : isHi ? 'डिजिटल कार्ड एवं प्रोफेशनल विवरण' : 'Digital Card & Professional Details'}
             </Text>
+          </View>
+
+          {!isEditing && (
+            <TouchableOpacity
+              onPress={() => setIsEditing(true)}
+              style={[
+                styles.headerEditBtn,
+                {
+                  backgroundColor: isDark ? '#2B1B1B' : '#FFF0ED',
+                  borderColor: isDark ? '#5C2424' : '#F2D8D5',
+                },
+              ]}
+              activeOpacity={0.75}
+            >
+              <Icon name="edit-2" size={14} color={maroonColor} />
+              <Text style={[styles.headerEditBtnText, { color: maroonColor }]}>
+                {isHi ? 'संपादित करें' : 'Edit'}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+
+        {/* Kundali-style Underline Tab Header: Digital Card vs App Profile */}
+        <View
+          style={[
+            styles.kundaliTabBar,
+            {
+              backgroundColor: isDark ? colors.surface : '#FFFFFF',
+              borderBottomColor: isDark ? '#2D2D2D' : '#EFECE6',
+            },
+          ]}
+        >
+          <View style={styles.kundaliTabContainer}>
+            <TouchableOpacity
+              style={[
+                styles.kundaliTabButton,
+                !isEditing && {
+                  borderBottomColor: '#8B1D1D',
+                  backgroundColor: isDark ? '#2B1B1B' : '#FFF0ED',
+                },
+              ]}
+              onPress={() => setIsEditing(false)}
+              activeOpacity={0.75}
+            >
+              <Icon
+                name="credit-card"
+                size={14}
+                color={!isEditing ? maroonColor : isDark ? '#9CA3AF' : '#6B7280'}
+                style={{ marginRight: 5 }}
+              />
+              <Text
+                style={[
+                  styles.kundaliTabText,
+                  !isEditing && styles.kundaliTabTextActive,
+                  {
+                    color: !isEditing ? maroonColor : isDark ? '#9CA3AF' : '#6B7280',
+                  },
+                ]}
+              >
+                {isHi ? 'डिजिटल कार्ड' : 'Digital Card'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.kundaliTabButton,
+                isEditing && {
+                  borderBottomColor: '#8B1D1D',
+                  backgroundColor: isDark ? '#2B1B1B' : '#FFF0ED',
+                },
+              ]}
+              onPress={() => setIsEditing(true)}
+              activeOpacity={0.75}
+            >
+              <Icon
+                name="user"
+                size={14}
+                color={isEditing ? maroonColor : isDark ? '#9CA3AF' : '#6B7280'}
+                style={{ marginRight: 5 }}
+              />
+              <Text
+                style={[
+                  styles.kundaliTabText,
+                  isEditing && styles.kundaliTabTextActive,
+                  {
+                    color: isEditing ? maroonColor : isDark ? '#9CA3AF' : '#6B7280',
+                  },
+                ]}
+              >
+                {isHi ? 'ऐप प्रोफाइल' : 'App Profile'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
       </View>
@@ -272,586 +664,1064 @@ const ProfileScreen = () => {
               { maxWidth: isLargeTablet ? 820 : isTablet ? 680 : '100%' },
             ]}
           >
-            {/* 1. Profile Avatar & User Header Card */}
-            <View
-              style={[
-                styles.card,
-                styles.profileHeaderCardRow,
-                {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
-                  borderColor: isDark ? '#333' : '#EAE6DF',
-                },
-              ]}
-            >
-              {/* Avatar with Camera badge */}
-              <TouchableOpacity
-                style={styles.avatarWrapper}
-                onPress={handlePickPhoto}
-                activeOpacity={0.8}
+            {loadingProfile ? (
+              <View style={{ paddingVertical: 48, alignItems: 'center' }}>
+                <ActivityIndicator size="large" color={maroonColor} />
+              </View>
+            ) : !isEditing ? (
+              /* ========= DIGITAL PROFILE VIEW ONLY ========= */
+              <View
+                style={[
+                  styles.digitalCard,
+                  {
+                    backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                    borderColor: isDark ? '#333333' : '#EAE6DF',
+                  },
+                ]}
               >
-                <View
-                  style={[
-                    styles.avatarCircle,
-                    {
-                      backgroundColor: isDark ? '#5C0000' : '#800000',
-                    },
-                  ]}
-                >
-                  {profile.avatarUri ? (
+                {/* Maroon Brand Header with Logo + Avatar */}
+                <View style={styles.digitalBanner}>
+                  {profile.companyLogoUri ? (
                     <Image
-                      source={{ uri: profile.avatarUri }}
-                      style={styles.avatarImg}
+                      source={{ uri: profile.companyLogoUri }}
+                      style={styles.digitalCustomLogo}
+                      resizeMode="contain"
                     />
                   ) : (
-                    <Text style={styles.avatarText}>
-                      {profile.avatarText || 'रश'}
+                    <Image
+                      source={require('../../assets/logo.png')}
+                      style={styles.digitalBrandLogo}
+                      resizeMode="contain"
+                    />
+                  )}
+                  <View style={styles.digitalAvatarCircle}>
+                    {profile.avatarUri ? (
+                      <Image
+                        source={{ uri: profile.avatarUri }}
+                        style={styles.avatarImg}
+                      />
+                    ) : (
+                      <Text style={styles.digitalAvatarText}>
+                        {profile.avatarText || 'प्र'}
+                      </Text>
+                    )}
+                  </View>
+                  <Text style={styles.digitalNameText}>{headerDisplayName}</Text>
+                  {!!profile.companyName && (
+                    <Text style={styles.digitalCompanyText}>
+                      {profile.companyName}
+                    </Text>
+                  )}
+                  {!!profile.specialization && (
+                    <Text style={styles.digitalSpecText}>
+                      {profile.specialization}
                     </Text>
                   )}
                 </View>
 
-                {/* Camera badge icon */}
+                {/* Professional Details */}
+                <View style={styles.digitalBody}>
+                  <View style={styles.digitalDetailsList}>
+                    {!!profile.gotra && (
+                      <View
+                        style={[
+                          styles.digitalDetailRow,
+                          { borderBottomColor: isDark ? '#2A2A2A' : '#F3EFEA' },
+                        ]}
+                      >
+                        <Icon name="award" size={14} color={maroonColor} />
+                        <Text
+                          style={[
+                            styles.digitalDetailLabel,
+                            { color: isDark ? '#9CA3AF' : '#6B7280' },
+                          ]}
+                        >
+                          {isHi ? 'गोत्र' : 'Gotra'}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.digitalDetailValue,
+                            { color: isDark ? '#F3F4F6' : '#1F2937' },
+                          ]}
+                        >
+                          {profile.gotra}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View
+                      style={[
+                        styles.digitalDetailRow,
+                        { borderBottomColor: isDark ? '#2A2A2A' : '#F3EFEA' },
+                      ]}
+                    >
+                      <Icon name="phone" size={14} color={maroonColor} />
+                      <Text
+                        style={[
+                          styles.digitalDetailLabel,
+                          { color: isDark ? '#9CA3AF' : '#6B7280' },
+                        ]}
+                      >
+                        {isHi ? 'संपर्क / WhatsApp' : 'Contact / WhatsApp'}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.digitalDetailValue,
+                          { color: isDark ? '#F3F4F6' : '#1F2937' },
+                        ]}
+                      >
+                        {profile.loginMobile}
+                      </Text>
+                    </View>
+
+                    {!!profile.email && (
+                      <View
+                        style={[
+                          styles.digitalDetailRow,
+                          { borderBottomColor: isDark ? '#2A2A2A' : '#F3EFEA' },
+                        ]}
+                      >
+                        <Icon name="mail" size={14} color={maroonColor} />
+                        <Text
+                          style={[
+                            styles.digitalDetailLabel,
+                            { color: isDark ? '#9CA3AF' : '#6B7280' },
+                          ]}
+                        >
+                          {isHi ? 'ईमेल' : 'Email'}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.digitalDetailValue,
+                            { color: isDark ? '#F3F4F6' : '#1F2937' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {profile.email}
+                        </Text>
+                      </View>
+                    )}
+
+                    <View
+                      style={[
+                        styles.digitalDetailRow,
+                        { borderBottomColor: isDark ? '#2A2A2A' : '#F3EFEA' },
+                      ]}
+                    >
+                      <Icon name="map-pin" size={14} color={maroonColor} />
+                      <Text
+                        style={[
+                          styles.digitalDetailLabel,
+                          { color: isDark ? '#9CA3AF' : '#6B7280' },
+                        ]}
+                      >
+                        {isHi ? 'स्थान' : 'Location'}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.digitalDetailValue,
+                          { color: isDark ? '#F3F4F6' : '#1F2937' },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {fullLocationText}
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.digitalDetailRow,
+                        { borderBottomColor: 'transparent' },
+                      ]}
+                      onPress={() => Linking.openURL(websiteLink).catch(() => { })}
+                      activeOpacity={0.75}
+                    >
+                      <Icon name="globe" size={14} color={maroonColor} />
+                      <Text
+                        style={[
+                          styles.digitalDetailLabel,
+                          { color: isDark ? '#9CA3AF' : '#6B7280' },
+                        ]}
+                      >
+                        {isHi ? 'वेबसाइट लिंक' : 'Website Link'}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.digitalDetailValue,
+                          { color: maroonColor, textDecorationLine: 'underline' },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {websiteLink}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* QR Code Section */}
+                  <View
+                    style={[
+                      styles.digitalQrSection,
+                      {
+                        backgroundColor: isDark ? '#252525' : '#FAF7F3',
+                        borderColor: isDark ? '#333333' : '#EFECE8',
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.qrSwitchRow,
+                        {
+                          borderBottomColor: isDark ? '#333333' : '#EAE6DF',
+                        },
+                      ]}
+                    >
+                      <TouchableOpacity
+                        style={[
+                          styles.qrSwitchBtn,
+                          qrTab === 'profile' && {
+                            borderBottomColor: '#8B1D1D',
+                            backgroundColor: isDark ? '#2B1B1B' : '#FFF0ED',
+                          },
+                        ]}
+                        onPress={() => setQrTab('profile')}
+                        activeOpacity={0.75}
+                      >
+                        <Icon
+                          name="globe"
+                          size={13}
+                          color={qrTab === 'profile' ? maroonColor : isDark ? '#9CA3AF' : '#6B7280'}
+                          style={{ marginRight: 5 }}
+                        />
+                        <Text
+                          style={[
+                            styles.qrSwitchText,
+                            qrTab === 'profile' && styles.kundaliTabTextActive,
+                            {
+                              color:
+                                qrTab === 'profile'
+                                  ? maroonColor
+                                  : isDark
+                                    ? '#9CA3AF'
+                                    : '#6B7280',
+                            },
+                          ]}
+                        >
+                          {isHi ? 'प्रोफ़ाइल QR' : 'Profile QR'}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[
+                          styles.qrSwitchBtn,
+                          qrTab === 'whatsapp' && {
+                            borderBottomColor: '#8B1D1D',
+                            backgroundColor: isDark ? '#2B1B1B' : '#FFF0ED',
+                          },
+                        ]}
+                        onPress={() => setQrTab('whatsapp')}
+                        activeOpacity={0.75}
+                      >
+                        <MaterialCommunityIcons
+                          name="whatsapp"
+                          size={14}
+                          color={qrTab === 'whatsapp' ? maroonColor : isDark ? '#9CA3AF' : '#6B7280'}
+                          style={{ marginRight: 5 }}
+                        />
+                        <Text
+                          style={[
+                            styles.qrSwitchText,
+                            qrTab === 'whatsapp' && styles.kundaliTabTextActive,
+                            {
+                              color:
+                                qrTab === 'whatsapp'
+                                  ? maroonColor
+                                  : isDark
+                                    ? '#9CA3AF'
+                                    : '#6B7280',
+                            },
+                          ]}
+                        >
+                          WhatsApp QR
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.digitalQrFrame}>
+                      <QRCode
+                        value={activeQrValue}
+                        size={170}
+                        backgroundColor="#FFFFFF"
+                        color="#111111"
+                        quietZone={12}
+                        getRef={(c) => {
+                          qrRef.current = c;
+                        }}
+                      />
+                    </View>
+
+                    <Text
+                      style={[
+                        styles.digitalQrCaption,
+                        { color: isDark ? '#9CA3AF' : '#6B7280' },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {activeQrValue.split('?')[0]}
+                    </Text>
+                  </View>
+
+                  {/* Image Export & PDF Export Buttons */}
+                  <View style={styles.exportActionsRow}>
+                    <TouchableOpacity
+                      style={[
+                        styles.exportBtn,
+                        {
+                          backgroundColor: isDark ? '#2B1B1B' : '#FFF0ED',
+                          borderColor: isDark ? '#5C2424' : '#F2D8D5',
+                        },
+                      ]}
+                      onPress={handleExportImage}
+                      disabled={exportingType !== null}
+                      activeOpacity={0.8}
+                    >
+                      {exportingType === 'image' ? (
+                        <ActivityIndicator size="small" color={maroonColor} />
+                      ) : (
+                        <>
+                          <Icon name="image" size={15} color={maroonColor} />
+                          <Text style={[styles.exportBtnText, { color: maroonColor }]}>
+                            {isHi ? 'इमेज एक्सपोर्ट' : 'Export Image'}
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={[styles.exportBtn, { backgroundColor: '#8B1D1D', borderColor: '#8B1D1D' }]}
+                      onPress={handleExportPdf}
+                      disabled={exportingType !== null}
+                      activeOpacity={0.8}
+                    >
+                      {exportingType === 'pdf' ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Icon name="file-text" size={15} color="#FFFFFF" />
+                          <Text style={[styles.exportBtnText, { color: '#FFFFFF' }]}>
+                            {isHi ? 'PDF एक्सपोर्ट' : 'Export PDF'}
+                          </Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              /* ========= EDIT PROFILE VIEW (Basic Info + Digital Card Fields, NO QR/Links) ========= */
+              <>
+                {/* 1. Profile Avatar & User Header Card */}
                 <View
                   style={[
-                    styles.cameraBadge,
-                    { backgroundColor: isDark ? '#333' : '#FFFFFF' },
-                  ]}
-                >
-                  <Icon
-                    name="camera"
-                    size={11}
-                    color={isDark ? '#FFF' : '#374151'}
-                  />
-                </View>
-              </TouchableOpacity>
-
-              {/* Name & Role */}
-              <View style={styles.profileHeaderInfo}>
-                <Text
-                  style={[
-                    styles.profileHeaderName,
-                    { color: isDark ? '#FFF' : '#1F2937' },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {headerDisplayName}
-                </Text>
-                <Text
-                  style={[
-                    styles.profileHeaderRole,
-                    { color: isDark ? '#9CA3AF' : '#6B7280' },
-                  ]}
-                >
-                  पंडित खाता
-                </Text>
-              </View>
-
-              {/* Photo Change Outline Button */}
-              <TouchableOpacity
-                style={[
-                  styles.changePhotoBtn,
-                  { borderColor: maroonColor },
-                ]}
-                onPress={handlePickPhoto}
-                activeOpacity={0.7}
-              >
-                <Icon name="camera" size={13} color={maroonColor} />
-                <Text
-                  style={[styles.changePhotoBtnText, { color: maroonColor }]}
-                >
-                  फ़ोटो बदलें
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            {/* 2. Section: व्यक्तिगत विवरण */}
-            <Text
-              style={[
-                styles.sectionTitle,
-                { color: isDark ? '#FCA5A5' : '#1F2937' },
-              ]}
-            >
-              व्यक्तिगत विवरण
-            </Text>
-
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
-                  borderColor: isDark ? '#333' : '#EAE6DF',
-                },
-              ]}
-            >
-              {/* Field: पूरा नाम * */}
-              <View style={styles.inputGroup}>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#E5E7EB' : '#374151' },
-                  ]}
-                >
-                  पूरा नाम <Text style={styles.requiredStar}>*</Text>
-                </Text>
-                <TextInput
-                  style={[
-                    styles.textInput,
+                    styles.card,
+                    styles.profileHeaderCardRow,
                     {
-                      backgroundColor: isDark ? colors.background : '#FFFFFF',
-                      borderColor: isDark ? '#404040' : '#D1D5DB',
-                      color: isDark ? '#FFF' : '#1F2937',
+                      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                      borderColor: isDark ? '#333' : '#EAE6DF',
                     },
                   ]}
-                  value={profile.fullName}
-                  onChangeText={val => updateField('fullName', val)}
-                  placeholder="अपना नाम लिखें"
-                  placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
-                />
-              </View>
-
-              {/* Two columns: जन्मतिथि * & लिंग * */}
-              <View style={styles.twoColumnRow}>
-                {/* जन्मतिथि * */}
-                <View style={styles.columnItem}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: isDark ? '#E5E7EB' : '#374151' },
-                    ]}
-                  >
-                    जन्मतिथि <Text style={styles.requiredStar}>*</Text>
-                  </Text>
+                >
+                  {/* Avatar with Camera badge */}
                   <TouchableOpacity
-                    style={[
-                      styles.dropdownSelectorBtn,
-                      {
-                        backgroundColor: isDark ? colors.background : '#FFFFFF',
-                        borderColor: isDark ? '#404040' : '#D1D5DB',
-                      },
-                    ]}
-                    onPress={() => setDropdownType('dob')}
-                    activeOpacity={0.7}
+                    style={styles.avatarWrapper}
+                    onPress={handlePickPhoto}
+                    activeOpacity={0.8}
                   >
-                    <Text
+                    <View
                       style={[
-                        styles.dropdownSelectedText,
-                        { color: isDark ? '#FFF' : '#1F2937' },
+                        styles.avatarCircle,
+                        {
+                          backgroundColor: isDark ? '#5C0000' : '#800000',
+                        },
                       ]}
                     >
-                      {profile.dob}
-                    </Text>
-                    <Icon
-                      name="calendar"
-                      size={15}
-                      color={isDark ? '#9CA3AF' : '#6B7280'}
-                    />
-                  </TouchableOpacity>
-                </View>
+                      {profile.avatarUri ? (
+                        <Image
+                          source={{ uri: profile.avatarUri }}
+                          style={styles.avatarImg}
+                        />
+                      ) : (
+                        <Text style={styles.avatarText}>
+                          {profile.avatarText || 'प्र'}
+                        </Text>
+                      )}
+                    </View>
 
-                {/* लिंग * */}
-                <View style={styles.columnItem}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: isDark ? '#E5E7EB' : '#374151' },
-                    ]}
-                  >
-                    लिंग <Text style={styles.requiredStar}>*</Text>
-                  </Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.dropdownSelectorBtn,
-                      {
-                        backgroundColor: isDark ? colors.background : '#FFFFFF',
-                        borderColor: isDark ? '#404040' : '#D1D5DB',
-                      },
-                    ]}
-                    onPress={() => setDropdownType('gender')}
-                    activeOpacity={0.7}
-                  >
-                    <Text
+                    {/* Camera badge icon */}
+                    <View
                       style={[
-                        styles.dropdownSelectedText,
-                        { color: isDark ? '#FFF' : '#1F2937' },
+                        styles.cameraBadge,
+                        { backgroundColor: isDark ? '#333' : '#FFFFFF' },
                       ]}
                     >
-                      {profile.gender}
-                    </Text>
-                    <Icon
-                      name="chevron-down"
-                      size={16}
-                      color={isDark ? '#9CA3AF' : '#6B7280'}
-                    />
+                      <Icon
+                        name="camera"
+                        size={11}
+                        color={isDark ? '#FFF' : '#374151'}
+                      />
+                    </View>
                   </TouchableOpacity>
-                </View>
-              </View>
 
-              {/* Field: गोत्र (वैकल्पिक) */}
-              <View style={[styles.inputGroup, { marginTop: 12 }]}>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#E5E7EB' : '#374151' },
-                  ]}
-                >
-                  गोत्र (वैकल्पिक)
-                </Text>
-                <TextInput
-                  style={[
-                    styles.textInput,
-                    {
-                      backgroundColor: isDark ? colors.background : '#FFFFFF',
-                      borderColor: isDark ? '#404040' : '#D1D5DB',
-                      color: isDark ? '#FFF' : '#1F2937',
-                    },
-                  ]}
-                  value={profile.gotra}
-                  onChangeText={val => updateField('gotra', val)}
-                  placeholder="अपना गोत्र लिखें"
-                  placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
-                />
-              </View>
-
-              {/* Field: विशेषज्ञता * */}
-              <View style={styles.inputGroup}>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#E5E7EB' : '#374151' },
-                  ]}
-                >
-                  विशेषज्ञता <Text style={styles.requiredStar}>*</Text>
-                </Text>
-                <TouchableOpacity
-                  style={[
-                    styles.dropdownSelectorBtn,
-                    {
-                      backgroundColor: isDark ? colors.background : '#FFFFFF',
-                      borderColor: isDark ? '#404040' : '#D1D5DB',
-                    },
-                  ]}
-                  onPress={() => setDropdownType('specialization')}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.dropdownSelectedText,
-                      { color: isDark ? '#FFF' : '#1F2937' },
-                    ]}
-                  >
-                    {profile.specialization}
-                  </Text>
-                  <Icon
-                    name="chevron-down"
-                    size={16}
-                    color={isDark ? '#9CA3AF' : '#6B7280'}
-                  />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* 3. Section: संपर्क एवं स्थान */}
-            <Text
-              style={[
-                styles.sectionTitle,
-                { color: isDark ? '#FCA5A5' : '#1F2937', marginTop: 8 },
-              ]}
-            >
-              संपर्क एवं स्थान
-            </Text>
-
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
-                  borderColor: isDark ? '#333' : '#EAE6DF',
-                },
-              ]}
-            >
-              {/* Login Mobile Row */}
-              <View style={styles.mobileLoginRow}>
-                <View style={styles.mobileLoginTextGroup}>
-                  <Text
-                    style={[
-                      styles.mobileLoginLabel,
-                      { color: isDark ? '#9CA3AF' : '#6B7280' },
-                    ]}
-                  >
-                    लॉगिन मोबाइल नंबर
-                  </Text>
-                  <Text
-                    style={[
-                      styles.mobileLoginNumber,
-                      { color: isDark ? '#FFF' : '#1F2937' },
-                    ]}
-                  >
-                    {profile.loginMobile}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.mobileLoginHelp,
-                      { color: isDark ? '#9CA3AF' : '#6B7280' },
-                    ]}
-                  >
-                    नंबर बदलने पर OTP सत्यापन होगा।
-                  </Text>
-                </View>
-
-                {/* Change button */}
-                <TouchableOpacity
-                  onPress={() => setIsChangeMobileModalOpen(true)}
-                  style={styles.changeMobileBtn}
-                >
-                  <Text style={[styles.changeMobileBtnText, { color: maroonColor }]}>
-                    बदलें
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {/* Field: ईमेल (वैकल्पिक) */}
-              <View style={[styles.inputGroup, { marginTop: 12 }]}>
-                <Text
-                  style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#E5E7EB' : '#374151' },
-                  ]}
-                >
-                  ईमेल (वैकल्पिक)
-                </Text>
-                <TextInput
-                  style={[
-                    styles.textInput,
-                    {
-                      backgroundColor: isDark ? colors.background : '#FFFFFF',
-                      borderColor: isDark ? '#404040' : '#D1D5DB',
-                      color: isDark ? '#FFF' : '#1F2937',
-                    },
-                  ]}
-                  value={profile.email}
-                  onChangeText={val => updateField('email', val)}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  placeholder="अपना ईमेल लिखें"
-                  placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
-                />
-              </View>
-
-              {/* Two columns: शहर * & राज्य * */}
-              <View style={styles.twoColumnRow}>
-                {/* शहर * */}
-                <View style={styles.columnItem}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: isDark ? '#E5E7EB' : '#374151' },
-                    ]}
-                  >
-                    शहर <Text style={styles.requiredStar}>*</Text>
-                  </Text>
-                  <TextInput
-                    style={[
-                      styles.textInput,
-                      {
-                        backgroundColor: isDark ? colors.background : '#FFFFFF',
-                        borderColor: isDark ? '#404040' : '#D1D5DB',
-                        color: isDark ? '#FFF' : '#1F2937',
-                      },
-                    ]}
-                    value={profile.city}
-                    onChangeText={val => updateField('city', val)}
-                    placeholder="शहर का नाम"
-                    placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
-                  />
-                </View>
-
-                {/* राज्य * */}
-                <View style={styles.columnItem}>
-                  <Text
-                    style={[
-                      styles.fieldLabel,
-                      { color: isDark ? '#E5E7EB' : '#374151' },
-                    ]}
-                  >
-                    राज्य <Text style={styles.requiredStar}>*</Text>
-                  </Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.dropdownSelectorBtn,
-                      {
-                        backgroundColor: isDark ? colors.background : '#FFFFFF',
-                        borderColor: isDark ? '#404040' : '#D1D5DB',
-                      },
-                    ]}
-                    onPress={() => setDropdownType('state')}
-                    activeOpacity={0.7}
-                  >
+                  {/* Name & Role */}
+                  <View style={styles.profileHeaderInfo}>
                     <Text
                       style={[
-                        styles.dropdownSelectedText,
+                        styles.profileHeaderName,
                         { color: isDark ? '#FFF' : '#1F2937' },
                       ]}
                       numberOfLines={1}
                     >
-                      {profile.state}
+                      {headerDisplayName}
                     </Text>
-                    <Icon
-                      name="chevron-down"
-                      size={16}
-                      color={isDark ? '#9CA3AF' : '#6B7280'}
-                    />
+                    <Text
+                      style={[
+                        styles.profileHeaderRole,
+                        { color: isDark ? '#9CA3AF' : '#6B7280' },
+                      ]}
+                    >
+                      {isHi ? 'पंडित खाता' : 'Pandit Account'}
+                    </Text>
+                  </View>
+
+                  {/* Photo Change Outline Button */}
+                  <TouchableOpacity
+                    style={[
+                      styles.changePhotoBtn,
+                      { borderColor: maroonColor },
+                    ]}
+                    onPress={handlePickPhoto}
+                    activeOpacity={0.7}
+                  >
+                    <Icon name="camera" size={13} color={maroonColor} />
+                    <Text
+                      style={[styles.changePhotoBtnText, { color: maroonColor }]}
+                    >
+                      {isHi ? 'फ़ोटो बदलें' : 'Change Photo'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
-              </View>
 
-              {/* Field: पता (वैकल्पिक) */}
-              <View style={[styles.inputGroup, { marginTop: 12 }]}>
+                {/* 2. Section: व्यक्तिगत विवरण */}
                 <Text
                   style={[
-                    styles.fieldLabel,
-                    { color: isDark ? '#E5E7EB' : '#374151' },
+                    styles.sectionTitle,
+                    { color: isDark ? '#FCA5A5' : '#1F2937' },
                   ]}
                 >
-                  पता (वैकल्पिक)
+                  {isHi ? 'व्यक्तिगत विवरण' : 'Personal Details'}
                 </Text>
-                <TextInput
+
+                <View
                   style={[
-                    styles.textInput,
+                    styles.card,
                     {
-                      backgroundColor: isDark ? colors.background : '#FFFFFF',
-                      borderColor: isDark ? '#404040' : '#D1D5DB',
-                      color: isDark ? '#FFF' : '#1F2937',
+                      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                      borderColor: isDark ? '#333' : '#EAE6DF',
                     },
                   ]}
-                  value={profile.address}
-                  onChangeText={val => updateField('address', val)}
-                  placeholder="दशाश्वमेध, वाराणसी"
-                  placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
-                />
+                >
+                  {/* Field: पूरा नाम * */}
+                  <View style={styles.inputGroup}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'पूरा नाम' : 'Full Name'} <Text style={styles.requiredStar}>*</Text>
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.fullName}
+                      onChangeText={val => updateField('fullName', val)}
+                      placeholder={isHi ? 'अपना नाम लिखें' : 'Enter your full name'}
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                  </View>
+
+                  {/* Two columns: जन्मतिथि * & लिंग * */}
+                  <View style={styles.twoColumnRow}>
+                    {/* जन्मतिथि * */}
+                    <View style={styles.columnItem}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: isDark ? '#E5E7EB' : '#374151' },
+                        ]}
+                      >
+                        {isHi ? 'जन्मतिथि' : 'Date of Birth'} <Text style={styles.requiredStar}>*</Text>
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.dropdownSelectorBtn,
+                          {
+                            backgroundColor: isDark ? colors.background : '#FFFFFF',
+                            borderColor: isDark ? '#404040' : '#D1D5DB',
+                          },
+                        ]}
+                        onPress={() => setDropdownType('dob')}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownSelectedText,
+                            { color: isDark ? '#FFF' : '#1F2937' },
+                          ]}
+                        >
+                          {profile.dob}
+                        </Text>
+                        <Icon
+                          name="calendar"
+                          size={15}
+                          color={isDark ? '#9CA3AF' : '#6B7280'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* लिंग * */}
+                    <View style={styles.columnItem}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: isDark ? '#E5E7EB' : '#374151' },
+                        ]}
+                      >
+                        {isHi ? 'लिंग' : 'Gender'} <Text style={styles.requiredStar}>*</Text>
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.dropdownSelectorBtn,
+                          {
+                            backgroundColor: isDark ? colors.background : '#FFFFFF',
+                            borderColor: isDark ? '#404040' : '#D1D5DB',
+                          },
+                        ]}
+                        onPress={() => setDropdownType('gender')}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownSelectedText,
+                            { color: isDark ? '#FFF' : '#1F2937' },
+                          ]}
+                        >
+                          {profile.gender}
+                        </Text>
+                        <Icon
+                          name="chevron-down"
+                          size={16}
+                          color={isDark ? '#9CA3AF' : '#6B7280'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Field: गोत्र (वैकल्पिक) */}
+                  <View style={[styles.inputGroup, { marginTop: 12 }]}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'गोत्र (वैकल्पिक)' : 'Gotra (Optional)'}
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.gotra}
+                      onChangeText={val => updateField('gotra', val)}
+                      placeholder={isHi ? 'अपना गोत्र लिखें' : 'Enter your Gotra'}
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                  </View>
+
+                  {/* Field: विशेषज्ञता * */}
+                  <View style={styles.inputGroup}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'विशेषज्ञता' : 'Specialization'} <Text style={styles.requiredStar}>*</Text>
+                    </Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.dropdownSelectorBtn,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                        },
+                      ]}
+                      onPress={() => setDropdownType('specialization')}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownSelectedText,
+                          { color: isDark ? '#FFF' : '#1F2937' },
+                        ]}
+                      >
+                        {profile.specialization}
+                      </Text>
+                      <Icon
+                        name="chevron-down"
+                        size={16}
+                        color={isDark ? '#9CA3AF' : '#6B7280'}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* 3. Section: संपर्क एवं स्थान */}
                 <Text
                   style={[
-                    styles.helperUnderInput,
-                    { color: isDark ? '#9CA3AF' : '#6B7280' },
+                    styles.sectionTitle,
+                    { color: isDark ? '#FCA5A5' : '#1F2937', marginTop: 8 },
                   ]}
                 >
-                  मकान, गली या क्षेत्र • वैकल्पिक
+                  {isHi ? 'संपर्क एवं स्थान' : 'Contact & Location'}
                 </Text>
-              </View>
-            </View>
 
-            {/* 3B. WhatsApp & Profile QR Code Section */}
-            <Text
-              style={[
-                styles.sectionTitle,
-                { color: maroonColor },
-              ]}
-            >
-              WhatsApp एवं प्रोफ़ाइल QR कोड
-            </Text>
-            <View style={{ marginBottom: 18 }}>
-              <WhatsAppQrCard
-                panditName={headerDisplayName}
-                initialMobile={profile.whatsappMobile || ''}
-                initialUsername={profile.profileUsername || ''}
-                onMobileChange={val => updateField('whatsappMobile', val)}
-                onUsernameChange={val => updateField('profileUsername', val)}
-              />
-            </View>
+                <View
+                  style={[
+                    styles.card,
+                    {
+                      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                      borderColor: isDark ? '#333' : '#EAE6DF',
+                    },
+                  ]}
+                >
+                  {/* Login Mobile Row */}
+                  <View style={styles.mobileLoginRow}>
+                    <View style={styles.mobileLoginTextGroup}>
+                      <Text
+                        style={[
+                          styles.mobileLoginLabel,
+                          { color: isDark ? '#9CA3AF' : '#6B7280' },
+                        ]}
+                      >
+                        {isHi ? 'लॉगिन मोबाइल नंबर' : 'Login Mobile Number'}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.mobileLoginNumber,
+                          { color: isDark ? '#FFF' : '#1F2937' },
+                        ]}
+                      >
+                        {profile.loginMobile}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.mobileLoginHelp,
+                          { color: isDark ? '#9CA3AF' : '#6B7280' },
+                        ]}
+                      >
+                        {isHi ? 'नंबर बदलने पर OTP सत्यापन होगा।' : 'Changing number requires OTP verification.'}
+                      </Text>
+                    </View>
 
-            {/* 4. Link Card to Personal Branding */}
-            <TouchableOpacity
-              style={[
-                styles.card,
-                styles.brandingBannerCard,
-                {
-                  backgroundColor: isDark ? colors.surface : '#FFFFFF',
-                  borderColor: isDark ? '#333' : '#EAE6DF',
-                },
-              ]}
-              onPress={() => navigation.navigate('PersonalBranding')}
-              activeOpacity={0.8}
-            >
-              <View
-                style={[
-                  styles.brandingIconSquare,
-                  {
-                    backgroundColor: isDark ? '#3F1717' : '#FEE2E2',
-                    borderColor: isDark ? '#7F1D1D' : '#FECACA',
-                  },
-                ]}
-              >
-                <Icon name="file-text" size={20} color={maroonColor} />
-              </View>
+                    {/* Change button */}
+                    <TouchableOpacity
+                      onPress={() => setIsChangeMobileModalOpen(true)}
+                      style={styles.changeMobileBtn}
+                    >
+                      <Text style={[styles.changeMobileBtnText, { color: maroonColor }]}>
+                        {isHi ? 'बदलें' : 'Change'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
-              <View style={styles.brandingBannerTextGroup}>
+                  {/* Field: ईमेल (वैकल्पिक) */}
+                  <View style={[styles.inputGroup, { marginTop: 12 }]}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'ईमेल (वैकल्पिक)' : 'Email (Optional)'}
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.email}
+                      onChangeText={val => updateField('email', val)}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      placeholder={isHi ? 'अपना ईमेल लिखें' : 'Enter your email'}
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                  </View>
+
+                  {/* Two columns: शहर * & राज्य * */}
+                  <View style={styles.twoColumnRow}>
+                    {/* शहर * */}
+                    <View style={styles.columnItem}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: isDark ? '#E5E7EB' : '#374151' },
+                        ]}
+                      >
+                        {isHi ? 'शहर' : 'City'} <Text style={styles.requiredStar}>*</Text>
+                      </Text>
+                      <TextInput
+                        style={[
+                          styles.textInput,
+                          {
+                            backgroundColor: isDark ? colors.background : '#FFFFFF',
+                            borderColor: isDark ? '#404040' : '#D1D5DB',
+                            color: isDark ? '#FFF' : '#1F2937',
+                          },
+                        ]}
+                        value={profile.city}
+                        onChangeText={val => updateField('city', val)}
+                        placeholder={isHi ? 'शहर का नाम' : 'City name'}
+                        placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                      />
+                    </View>
+
+                    {/* राज्य * */}
+                    <View style={styles.columnItem}>
+                      <Text
+                        style={[
+                          styles.fieldLabel,
+                          { color: isDark ? '#E5E7EB' : '#374151' },
+                        ]}
+                      >
+                        {isHi ? 'राज्य' : 'State'} <Text style={styles.requiredStar}>*</Text>
+                      </Text>
+                      <TouchableOpacity
+                        style={[
+                          styles.dropdownSelectorBtn,
+                          {
+                            backgroundColor: isDark ? colors.background : '#FFFFFF',
+                            borderColor: isDark ? '#404040' : '#D1D5DB',
+                          },
+                        ]}
+                        onPress={() => setDropdownType('state')}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownSelectedText,
+                            { color: isDark ? '#FFF' : '#1F2937' },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {profile.state}
+                        </Text>
+                        <Icon
+                          name="chevron-down"
+                          size={16}
+                          color={isDark ? '#9CA3AF' : '#6B7280'}
+                        />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Field: पता (वैकल्पिक) */}
+                  <View style={[styles.inputGroup, { marginTop: 12 }]}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'पता (वैकल्पिक)' : 'Address (Optional)'}
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.address}
+                      onChangeText={val => updateField('address', val)}
+                      placeholder={isHi ? 'दशाश्वमेध, वाराणसी' : 'Street, Area, City'}
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                    <Text
+                      style={[
+                        styles.helperUnderInput,
+                        { color: isDark ? '#9CA3AF' : '#6B7280' },
+                      ]}
+                    >
+                      {isHi ? 'मकान, गली या क्षेत्र • वैकल्पिक' : 'House, street or area • Optional'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* 3B. Professional / Digital Card Details (Edit only — NO WhatsApp or QR elements here) */}
                 <Text
                   style={[
-                    styles.brandingBannerTitle,
-                    { color: isDark ? '#FFF' : '#1F2937' },
+                    styles.sectionTitle,
+                    { color: maroonColor },
                   ]}
                 >
-                  निर्यात में दिखने वाला विवरण
+                  {isHi ? 'प्रोफेशनल एवं संस्थान विवरण' : 'Professional & Organization Details'}
                 </Text>
-                <Text
+                <View
                   style={[
-                    styles.brandingBannerSubtitle,
-                    { color: isDark ? '#9CA3AF' : '#6B7280' },
+                    styles.card,
+                    {
+                      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                      borderColor: isDark ? '#333' : '#EAE6DF',
+                    },
                   ]}
                 >
-                  नाम, लोगो और संपर्क मेरी ब्रांडिंग में बदलें
-                </Text>
-              </View>
+                  <View style={styles.inputGroup}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'संस्थान / कंपनी का नाम (वैकल्पिक)' : 'Organization / Company Name (Optional)'}
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.companyName || ''}
+                      onChangeText={val => updateField('companyName', val)}
+                      placeholder={isHi ? 'जैसे: वैदिक कर्मकांड संस्थान' : 'e.g. Vedic Karmakand Sansthan'}
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                  </View>
 
-              <Icon
-                name="chevron-right"
-                size={20}
-                color={isDark ? '#9CA3AF' : '#9CA3AF'}
-              />
-            </TouchableOpacity>
+                  <View style={styles.inputGroup}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'संस्थान / कार्ड लोगो (वैकल्पिक)' : 'Organization / Card Logo (Optional)'}
+                    </Text>
+                    <TouchableOpacity
+                      style={[
+                        styles.logoPickerRow,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FAF7F3',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                        },
+                      ]}
+                      onPress={handlePickCompanyLogo}
+                      activeOpacity={0.75}
+                    >
+                      {profile.companyLogoUri ? (
+                        <Image
+                          source={{ uri: profile.companyLogoUri }}
+                          style={styles.logoPickerThumb}
+                          resizeMode="contain"
+                        />
+                      ) : (
+                        <Icon name="image" size={18} color={maroonColor} />
+                      )}
+                      <Text
+                        style={[
+                          styles.logoPickerText,
+                          { color: isDark ? '#E5E7EB' : '#374151' },
+                        ]}
+                      >
+                        {profile.companyLogoUri
+                          ? isHi ? 'लोगो बदलें' : 'Change Logo'
+                          : isHi ? 'गैलरी से लोगो चुनें' : 'Choose Logo from Gallery'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
-            {/* 5. Bottom Action Area */}
-            <View style={styles.bottomFooterRow}>
-              <Text
-                style={[
-                  styles.requiredHelpText,
-                  { color: isDark ? '#9CA3AF' : '#6B7280' },
-                ]}
-              >
-                * आवश्यक जानकारी
-              </Text>
+                  <View style={styles.inputGroup}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'प्रोफ़ाइल यूज़रनेम' : 'Profile Username'}
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.profileUsername || ''}
+                      onChangeText={val => updateField('profileUsername', val)}
+                      autoCapitalize="none"
+                      placeholder="pandit-rajesh-sharma"
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                  </View>
 
-              <View style={styles.footerButtonsGroup}>
-                {/* Cancel Button */}
+                  <View style={[styles.inputGroup, { marginBottom: 0 }]}>
+                    <Text
+                      style={[
+                        styles.fieldLabel,
+                        { color: isDark ? '#E5E7EB' : '#374151' },
+                      ]}
+                    >
+                      {isHi ? 'वेबसाइट लिंक (वैकल्पिक)' : 'Website Link (Optional)'}
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.textInput,
+                        {
+                          backgroundColor: isDark ? colors.background : '#FFFFFF',
+                          borderColor: isDark ? '#404040' : '#D1D5DB',
+                          color: isDark ? '#FFF' : '#1F2937',
+                        },
+                      ]}
+                      value={profile.websiteUrl || ''}
+                      onChangeText={val => updateField('websiteUrl', val)}
+                      autoCapitalize="none"
+                      keyboardType="url"
+                      placeholder="https://viprasaarthi.app/pandit-rajesh"
+                      placeholderTextColor={isDark ? '#6B7280' : '#9CA3AF'}
+                    />
+                  </View>
+                </View>
+
+                {/* 4. Link Card to Personal Branding */}
                 <TouchableOpacity
                   style={[
-                    styles.cancelFooterBtn,
-                    { borderColor: isDark ? '#4B5563' : '#D1D5DB' },
+                    styles.card,
+                    styles.brandingBannerCard,
+                    {
+                      backgroundColor: isDark ? colors.surface : '#FFFFFF',
+                      borderColor: isDark ? '#333' : '#EAE6DF',
+                    },
                   ]}
-                  onPress={() => navigation.goBack()}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.cancelFooterBtnText,
-                      { color: isDark ? '#E5E7EB' : '#374151' },
-                    ]}
-                  >
-                    रद्द करें
-                  </Text>
-                </TouchableOpacity>
-
-                {/* Save Button */}
-                <TouchableOpacity
-                  style={[
-                    styles.saveFooterBtn,
-                    { backgroundColor: maroonColor },
-                  ]}
-                  onPress={handleSaveProfile}
+                  onPress={() => navigation.navigate('PersonalBranding')}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.saveFooterBtnText}>बदलाव सहेजें</Text>
+                  <View
+                    style={[
+                      styles.brandingIconSquare,
+                      {
+                        backgroundColor: isDark ? '#3F1717' : '#FEE2E2',
+                        borderColor: isDark ? '#7F1D1D' : '#FECACA',
+                      },
+                    ]}
+                  >
+                    <Icon name="file-text" size={20} color={maroonColor} />
+                  </View>
+
+                  <View style={styles.brandingBannerTextGroup}>
+                    <Text
+                      style={[
+                        styles.brandingBannerTitle,
+                        { color: isDark ? '#FFF' : '#1F2937' },
+                      ]}
+                    >
+                      {isHi ? 'निर्यात में दिखने वाला विवरण' : 'Export & Branding Details'}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.brandingBannerSubtitle,
+                        { color: isDark ? '#9CA3AF' : '#6B7280' },
+                      ]}
+                    >
+                      {isHi ? 'नाम, लोगो और संपर्क मेरी ब्रांडिंग में बदलें' : 'Customize name, logo & contact in Branding'}
+                    </Text>
+                  </View>
+
+                  <Icon
+                    name="chevron-right"
+                    size={20}
+                    color={isDark ? '#9CA3AF' : '#9CA3AF'}
+                  />
                 </TouchableOpacity>
-              </View>
-            </View>
+
+                {/* 5. Bottom Action Area */}
+                <View style={styles.bottomFooterRow}>
+                  <Text
+                    style={[
+                      styles.requiredHelpText,
+                      { color: isDark ? '#9CA3AF' : '#6B7280' },
+                    ]}
+                  >
+                    {isHi ? '* आवश्यक जानकारी' : '* Required fields'}
+                  </Text>
+
+                  <View style={styles.footerButtonsGroup}>
+                    {/* Cancel Button */}
+                    <TouchableOpacity
+                      style={[
+                        styles.cancelFooterBtn,
+                        { borderColor: isDark ? '#4B5563' : '#D1D5DB' },
+                      ]}
+                      onPress={() => setIsEditing(false)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.cancelFooterBtnText,
+                          { color: isDark ? '#E5E7EB' : '#374151' },
+                        ]}
+                      >
+                        {isHi ? 'रद्द करें' : 'Cancel'}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {/* Save Button */}
+                    <TouchableOpacity
+                      style={[
+                        styles.saveFooterBtn,
+                        { backgroundColor: maroonColor },
+                      ]}
+                      onPress={handleSaveProfile}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.saveFooterBtnText}>
+                        {isHi ? 'बदलाव सहेजें' : 'Save Changes'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </>
+            )}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -887,12 +1757,12 @@ const ProfileScreen = () => {
                 ]}
               >
                 {dropdownType === 'gender'
-                  ? 'लिंग चुनें'
+                  ? isHi ? 'लिंग चुनें' : 'Select Gender'
                   : dropdownType === 'specialization'
-                  ? 'अपनी विशेषज्ञता चुनें'
-                  : dropdownType === 'state'
-                  ? 'अपना राज्य चुनें'
-                  : 'जन्मतिथि'}
+                    ? isHi ? 'अपनी विशेषज्ञता चुनें' : 'Select Specialization'
+                    : dropdownType === 'state'
+                      ? isHi ? 'अपना राज्य चुनें' : 'Select State'
+                      : isHi ? 'जन्मतिथि' : 'Date of Birth'}
               </Text>
               <TouchableOpacity
                 onPress={() => setDropdownType(null)}
@@ -910,7 +1780,7 @@ const ProfileScreen = () => {
                     { color: isDark ? '#D1D5DB' : '#4B5563' },
                   ]}
                 >
-                  जन्मतिथि दर्ज करें (दिन माह वर्ष):
+                  {isHi ? 'जन्मतिथि दर्ज करें (दिन माह वर्ष):' : 'Enter Date of Birth (DD MMM YYYY):'}
                 </Text>
                 <TextInput
                   style={[
@@ -925,22 +1795,22 @@ const ProfileScreen = () => {
                   ]}
                   value={profile.dob}
                   onChangeText={val => updateField('dob', val)}
-                  placeholder="जैसे: 12 मई 1985"
+                  placeholder={isHi ? 'जैसे: 12 मई 1985' : 'e.g. 12 May 1985'}
                 />
                 <TouchableOpacity
                   style={[styles.saveFooterBtn, { backgroundColor: maroonColor }]}
                   onPress={() => setDropdownType(null)}
                 >
-                  <Text style={styles.saveFooterBtnText}>पुष्टि करें</Text>
+                  <Text style={styles.saveFooterBtnText}>{isHi ? 'पुष्टि करें' : 'Confirm'}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
               <ScrollView style={styles.dropdownModalScroll}>
                 {(dropdownType === 'gender'
-                  ? GENDER_OPTIONS
+                  ? isHi ? GENDER_OPTIONS_HI : GENDER_OPTIONS_EN
                   : dropdownType === 'specialization'
-                  ? SPECIALIZATION_OPTIONS
-                  : STATE_OPTIONS
+                    ? isHi ? SPECIALIZATION_OPTIONS_HI : SPECIALIZATION_OPTIONS_EN
+                    : isHi ? STATE_OPTIONS_HI : STATE_OPTIONS_EN
                 ).map((opt, idx) => {
                   const isSelected =
                     (dropdownType === 'gender' && profile.gender === opt) ||
@@ -975,8 +1845,8 @@ const ProfileScreen = () => {
                             color: isSelected
                               ? maroonColor
                               : isDark
-                              ? '#E5E7EB'
-                              : '#1F2937',
+                                ? '#E5E7EB'
+                                : '#1F2937',
                             fontWeight: isSelected ? 'bold' : 'normal',
                           },
                         ]}
@@ -1020,7 +1890,7 @@ const ProfileScreen = () => {
                   { color: isDark ? '#FCA5A5' : maroonColor },
                 ]}
               >
-                लॉगिन मोबाइल नंबर बदलें
+                {isHi ? 'लॉगिन मोबाइल नंबर बदलें' : 'Change Login Mobile Number'}
               </Text>
               <TouchableOpacity
                 style={[styles.modalCloseIconBtn, { backgroundColor: isDark ? '#252525' : '#FAF7F3', borderColor: isDark ? '#333333' : '#EFECE8' }]}
@@ -1041,7 +1911,9 @@ const ProfileScreen = () => {
                     { color: isDark ? '#D1D5DB' : '#4B5563' },
                   ]}
                 >
-                  कृपया अपना नया 10 अंकों का मोबाइल नंबर दर्ज करें:
+                  {isHi
+                    ? 'कृपया अपना नया 10 अंकों का मोबाइल नंबर दर्ज करें:'
+                    : 'Please enter your new 10-digit mobile number:'}
                 </Text>
                 <TextInput
                   style={[
@@ -1063,7 +1935,7 @@ const ProfileScreen = () => {
                   style={[styles.saveFooterBtn, { backgroundColor: maroonColor }]}
                   onPress={handleRequestOtp}
                 >
-                  <Text style={styles.saveFooterBtnText}>OTP प्राप्त करें</Text>
+                  <Text style={styles.saveFooterBtnText}>{isHi ? 'OTP प्राप्त करें' : 'Get OTP'}</Text>
                 </TouchableOpacity>
               </View>
             ) : (
@@ -1074,7 +1946,9 @@ const ProfileScreen = () => {
                     { color: isDark ? '#D1D5DB' : '#4B5563' },
                   ]}
                 >
-                  {newMobileNumber} पर भेजा गया 6 अंकों का OTP दर्ज करें:
+                  {isHi
+                    ? `${newMobileNumber} पर भेजा गया 6 अंकों का OTP दर्ज करें:`
+                    : `Enter the 6-digit OTP sent to ${newMobileNumber}:`}
                 </Text>
                 <TextInput
                   style={[
@@ -1100,13 +1974,135 @@ const ProfileScreen = () => {
                   style={[styles.saveFooterBtn, { backgroundColor: maroonColor }]}
                   onPress={handleVerifyOtp}
                 >
-                  <Text style={styles.saveFooterBtnText}>सत्यापित करें</Text>
+                  <Text style={styles.saveFooterBtnText}>{isHi ? 'सत्यापित करें' : 'Verify'}</Text>
                 </TouchableOpacity>
               </View>
             )}
           </View>
         </View>
       </Modal>
+
+      {/* Off-screen Full Digital Profile Card SVG for full-card PNG Image Export */}
+      <View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: -9999, top: -9999, opacity: 0 }}
+      >
+        <Svg ref={exportCardSvgRef} width={720} height={960} viewBox="0 0 720 960">
+          <Rect x={0} y={0} width={720} height={960} fill="#FFFFFF" rx={24} />
+          <Rect x={0} y={0} width={720} height={240} fill="#8B1D1D" />
+          <SvgText
+            x={360}
+            y={46}
+            fill="#FDE8E8"
+            fontSize={18}
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {profile.companyName?.trim() || (isHi ? 'विप्र सारथी • डिजिटल प्रोफाइल' : 'VIPRA SAARTHI • DIGITAL PROFILE')}
+          </SvgText>
+          <Circle cx={360} cy={118} r={44} fill="#FFFFFF" />
+          <SvgText
+            x={360}
+            y={128}
+            fill="#8B1D1D"
+            fontSize={30}
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {profile.avatarText || 'प्र'}
+          </SvgText>
+          <SvgText
+            x={360}
+            y={192}
+            fill="#FFFFFF"
+            fontSize={28}
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {headerDisplayName}
+          </SvgText>
+          <SvgText
+            x={360}
+            y={222}
+            fill="#FDE8E8"
+            fontSize={17}
+            textAnchor="middle"
+          >
+            {profile.specialization || ''}
+          </SvgText>
+
+          {/* Detail Rows */}
+          <SvgText x={44} y={295} fill="#6B7280" fontSize={18}>
+            {isHi ? 'गोत्र' : 'Gotra'}
+          </SvgText>
+          <SvgText x={676} y={295} fill="#1F2937" fontSize={18} fontWeight="bold" textAnchor="end">
+            {profile.gotra || '-'}
+          </SvgText>
+          <Line x1={44} y1={315} x2={676} y2={315} stroke="#F3EFEA" strokeWidth={1.5} />
+
+          <SvgText x={44} y={355} fill="#6B7280" fontSize={18}>
+            {isHi ? 'संपर्क / WhatsApp' : 'Contact / WhatsApp'}
+          </SvgText>
+          <SvgText x={676} y={355} fill="#1F2937" fontSize={18} fontWeight="bold" textAnchor="end">
+            {profile.loginMobile || '-'}
+          </SvgText>
+          <Line x1={44} y1={375} x2={676} y2={375} stroke="#F3EFEA" strokeWidth={1.5} />
+
+          <SvgText x={44} y={415} fill="#6B7280" fontSize={18}>
+            {isHi ? 'ईमेल' : 'Email'}
+          </SvgText>
+          <SvgText x={676} y={415} fill="#1F2937" fontSize={18} fontWeight="bold" textAnchor="end">
+            {profile.email || '-'}
+          </SvgText>
+          <Line x1={44} y1={435} x2={676} y2={435} stroke="#F3EFEA" strokeWidth={1.5} />
+
+          <SvgText x={44} y={475} fill="#6B7280" fontSize={18}>
+            {isHi ? 'स्थान' : 'Location'}
+          </SvgText>
+          <SvgText x={676} y={475} fill="#1F2937" fontSize={18} fontWeight="bold" textAnchor="end">
+            {fullLocationText || '-'}
+          </SvgText>
+          <Line x1={44} y1={495} x2={676} y2={495} stroke="#F3EFEA" strokeWidth={1.5} />
+
+          <SvgText x={44} y={535} fill="#6B7280" fontSize={18}>
+            {isHi ? 'वेबसाइट' : 'Website'}
+          </SvgText>
+          <SvgText x={676} y={535} fill="#8B1D1D" fontSize={16} fontWeight="bold" textAnchor="end">
+            {websiteLink}
+          </SvgText>
+
+          {/* QR Box */}
+          <Rect x={44} y={575} width={632} height={345} rx={16} fill="#FAF7F3" stroke="#EFECE8" strokeWidth={1.5} />
+          {exportQrDataUri ? (
+            <SvgImage
+              x={245}
+              y={605}
+              width={230}
+              height={230}
+              href={{ uri: exportQrDataUri }}
+            />
+          ) : null}
+          <SvgText
+            x={360}
+            y={872}
+            fill="#8B1D1D"
+            fontSize={16}
+            fontWeight="bold"
+            textAnchor="middle"
+          >
+            {qrTab === 'whatsapp' ? 'WhatsApp QR' : (isHi ? 'प्रोफ़ाइल QR' : 'Profile QR')}
+          </SvgText>
+          <SvgText
+            x={360}
+            y={900}
+            fill="#6B7280"
+            fontSize={14}
+            textAnchor="middle"
+          >
+            {activeQrValue.split('?')[0]}
+          </SvgText>
+        </Svg>
+      </View>
     </View>
   );
 };
@@ -1437,6 +2433,204 @@ const styles = StyleSheet.create({
   },
   changeMobilePrompt: {
     fontSize: 11.5,
+  },
+  headerEditBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  headerEditBtnText: {
+    fontSize: TYPOGRAPHY.label,
+    fontWeight: '700',
+  },
+  kundaliTabBar: {
+    borderBottomWidth: 1,
+    marginTop: 6,
+  },
+  kundaliTabContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  kundaliTabButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 8,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    marginHorizontal: 2,
+  },
+  kundaliTabText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  kundaliTabTextActive: {
+    fontWeight: '700',
+  },
+  digitalCustomLogo: {
+    width: 84,
+    height: 36,
+    borderRadius: 6,
+    marginBottom: 10,
+  },
+  digitalCompanyText: {
+    color: '#FDE8E8',
+    fontSize: TYPOGRAPHY.sectionTitle,
+    fontWeight: '700',
+    marginTop: 3,
+    textAlign: 'center',
+  },
+  logoPickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  logoPickerThumb: {
+    width: 32,
+    height: 32,
+    borderRadius: 6,
+  },
+  logoPickerText: {
+    fontSize: TYPOGRAPHY.body,
+    fontWeight: '600',
+  },
+  digitalCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  digitalBanner: {
+    backgroundColor: '#8B1D1D',
+    alignItems: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+  },
+  digitalBrandLogo: {
+    width: 110,
+    height: 28,
+    tintColor: '#FFFFFF',
+    marginBottom: 10,
+  },
+  digitalAvatarCircle: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    marginBottom: 8,
+  },
+  digitalAvatarText: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#8B1D1D',
+  },
+  digitalNameText: {
+    color: '#FFFFFF',
+    fontSize: TYPOGRAPHY.headerTitle,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  digitalSpecText: {
+    color: '#FDE8E8',
+    fontSize: TYPOGRAPHY.body,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+  digitalBody: {
+    padding: 14,
+  },
+  digitalDetailsList: {
+    marginBottom: 12,
+  },
+  digitalDetailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    gap: 8,
+  },
+  digitalDetailLabel: {
+    fontSize: TYPOGRAPHY.meta,
+    fontWeight: '600',
+    width: 96,
+  },
+  digitalDetailValue: {
+    flex: 1,
+    fontSize: TYPOGRAPHY.body,
+    fontWeight: '600',
+    textAlign: 'right',
+  },
+  digitalQrSection: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  qrSwitchRow: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    width: '100%',
+    marginBottom: 12,
+  },
+  qrSwitchBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    borderTopLeftRadius: 8,
+    borderTopRightRadius: 8,
+    marginHorizontal: 2,
+  },
+  qrSwitchText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  digitalQrFrame: {
+    backgroundColor: '#FFFFFF',
+    padding: 6,
+    borderRadius: 10,
+  },
+  digitalQrCaption: {
+    marginTop: 8,
+    fontSize: TYPOGRAPHY.meta,
+    fontWeight: '600',
+  },
+  exportActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  exportBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingVertical: 10,
+  },
+  exportBtnText: {
+    fontSize: TYPOGRAPHY.button,
+    fontWeight: '700',
   },
 });
 

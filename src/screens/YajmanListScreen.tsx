@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
   RefreshControl,
   ScrollView,
+  Alert,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -22,6 +23,7 @@ import { AppNotify } from '../utils/appNotify';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
 import { useYajmans } from '../hooks/useYajmans';
+import { useAuth } from '../context/AuthContext';
 import { Yajman } from '../types/yajman';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -50,6 +52,31 @@ const YajmanListScreen = () => {
   const isTablet = width >= 600;
 
   const { yajmans, isLoading, refreshYajmans, deleteYajman } = useYajmans();
+  const { isGuest, isAuthenticated, exitGuestToLogin } = useAuth();
+
+  const promptLoginFirst = () => {
+    Alert.alert(
+      isHi ? 'लॉगिन आवश्यक है' : 'Login Required',
+      isHi
+        ? 'यजमान जोड़ने या देखने के लिए कृपया पहले लॉगिन करें।'
+        : 'Please login first to add or manage Yajman entries.',
+      [
+        { text: isHi ? 'रद्द करें' : 'Cancel', style: 'cancel' },
+        {
+          text: isHi ? 'लॉगिन करें' : 'Login',
+          onPress: () => exitGuestToLogin(),
+        },
+      ],
+    );
+  };
+
+  const handleOpenAddForm = () => {
+    if (isGuest || !isAuthenticated) {
+      promptLoginFirst();
+      return;
+    }
+    navigation.navigate('YajmanForm', {});
+  };
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'व्यक्तिगत' | 'परिवार' | 'संस्था'>('all');
@@ -394,7 +421,7 @@ const YajmanListScreen = () => {
           <TouchableOpacity
             style={styles.addYajmanBtn}
             activeOpacity={0.8}
-            onPress={() => navigation.navigate('YajmanForm', {})}
+            onPress={handleOpenAddForm}
           >
             <Icon name="plus" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
             <Text style={styles.addYajmanBtnText}>
@@ -583,19 +610,44 @@ const YajmanListScreen = () => {
             <View style={styles.emptyContainer}>
               <Icon name="users" size={36} color="#D1D5DB" />
               <Text style={styles.emptyTitle}>
-                {isHi ? 'कोई यजमान नहीं मिला' : 'No Yajman found'}
+                {isGuest || !isAuthenticated
+                  ? isHi
+                    ? 'लॉगिन आवश्यक है'
+                    : 'Login Required'
+                  : isHi
+                  ? 'कोई डेटा नहीं मिला'
+                  : 'No data found'}
               </Text>
               <Text style={styles.emptySubtitle}>
-                {isHi ? 'पूजा और अनुष्ठान के लिए यजमान जोड़ें' : 'Add a Yajman for pooja and rituals'}
+                {isGuest || !isAuthenticated
+                  ? isHi
+                    ? 'यजमान डेटा देखने और जोड़ने के लिए कृपया लॉगिन करें'
+                    : 'Please login first to view and create Yajman entries'
+                  : isHi
+                  ? 'पूजा और अनुष्ठान के लिए यजमान जोड़ें'
+                  : 'Add a Yajman for pooja and rituals'}
               </Text>
               <TouchableOpacity
                 style={styles.emptyAddBtn}
-                onPress={() => navigation.navigate('YajmanForm', {})}
+                onPress={
+                  isGuest || !isAuthenticated ? exitGuestToLogin : handleOpenAddForm
+                }
                 activeOpacity={0.8}
               >
-                <Icon name="plus" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Icon
+                  name={isGuest || !isAuthenticated ? 'log-in' : 'plus'}
+                  size={15}
+                  color="#FFFFFF"
+                  style={{ marginRight: 6 }}
+                />
                 <Text style={styles.emptyAddBtnText}>
-                  {isHi ? 'नया यजमान जोड़ें' : 'Add New Yajman'}
+                  {isGuest || !isAuthenticated
+                    ? isHi
+                      ? 'लॉगिन करें'
+                      : 'Login First'
+                    : isHi
+                    ? 'नया यजमान जोड़ें'
+                    : 'Add New Yajman'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -644,7 +696,7 @@ const YajmanListScreen = () => {
               style={[styles.menuItem, { borderBottomWidth: 0 }]}
               onPress={() => {
                 setIsMenuOpen(false);
-                navigation.navigate('YajmanForm', {});
+                handleOpenAddForm();
               }}
             >
               <Icon name="user-plus" size={15} color={PRIMARY_MAROON} style={{ marginRight: 10 }} />

@@ -216,59 +216,6 @@ const MandalamScreen: React.FC = () => {
           )}
         </View>
 
-        {categories.length > 0 && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            <TouchableOpacity
-              onPress={() => setSelectedCategoryId('all')}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: selectedCategoryId === 'all' ? PRIMARY_MAROON : subtleBg,
-                  borderColor: selectedCategoryId === 'all' ? PRIMARY_MAROON : borderCol,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.chipText,
-                  { color: selectedCategoryId === 'all' ? '#FFFFFF' : textPrimary },
-                ]}
-              >
-                {isHi ? 'सभी' : 'All'}
-              </Text>
-            </TouchableOpacity>
-
-            {categories.map((cat) => {
-              const active = selectedCategoryId === cat._id;
-              return (
-                <TouchableOpacity
-                  key={cat._id}
-                  onPress={() => setSelectedCategoryId(cat._id)}
-                  style={[
-                    styles.chip,
-                    {
-                      backgroundColor: active ? PRIMARY_MAROON : subtleBg,
-                      borderColor: active ? PRIMARY_MAROON : borderCol,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      { color: active ? '#FFFFFF' : textPrimary },
-                    ]}
-                  >
-                    {cat.title}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </ScrollView>
-        )}
       </View>
 
       {loading ? (
@@ -280,18 +227,6 @@ const MandalamScreen: React.FC = () => {
           data={filteredItems}
           keyExtractor={(item) => item._id}
           renderItem={renderItem}
-          ListHeaderComponent={
-            selectedCategory?.description ? (
-              <View style={[styles.catInfoBanner, { backgroundColor: roseBg, borderColor: roseBorder }]}>
-                <Text style={[styles.catInfoTitle, { color: accentColor }]}>
-                  {selectedCategory.title}
-                </Text>
-                <Text style={[styles.catInfoDesc, { color: textPrimary }]}>
-                  {selectedCategory.description}
-                </Text>
-              </View>
-            ) : null
-          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}

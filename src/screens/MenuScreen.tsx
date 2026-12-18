@@ -95,6 +95,12 @@ const MenuScreen = () => {
       screen: 'YajmanList',
     },
     {
+      title: t('spiritual_hub.samagri_title', isHi ? 'पूजन सामग्री सूची' : 'Pooja Samagri List'),
+      subtitle: isHi ? 'पूजा एवं हवन सामग्री चेकलिस्ट' : 'Checklist of items for rituals',
+      icon: 'list',
+      screen: 'Samagri',
+    },
+    {
       title: t('menu.history', isHi ? 'कार्य इतिहास' : 'Work History'),
       subtitle: isHi ? 'पूर्ण पूजा और गतिविधि रिकॉर्ड' : 'Completed rituals & activity log',
       icon: 'clock',

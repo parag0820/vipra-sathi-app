@@ -11,6 +11,7 @@ import {
   Platform,
   useWindowDimensions,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { Feather as Icon } from '@expo/vector-icons';
@@ -21,6 +22,7 @@ import { AppNotify } from '../utils/appNotify';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { useTheme } from '../theme/ThemeContext';
 import { useYajmans } from '../hooks/useYajmans';
+import { useAuth } from '../context/AuthContext';
 import { YajmanCategory } from '../types/yajman';
 import { yajmanApi } from '../api/yajman';
 
@@ -31,8 +33,6 @@ const SOFT_PINK = '#FFF0ED';
 const BADGE_PINK = '#FEE2E2';
 const TEXT_MAROON = '#991B1B';
 const BORDER_COLOR = '#E5E7EB';
-
-const STANDARD_CATEGORIES = ['व्यक्तिगत', 'परिवार', 'संस्था'];
 
 const YajmanFormScreen = () => {
   const { isDark } = useTheme();
@@ -45,6 +45,7 @@ const YajmanFormScreen = () => {
   const isTablet = width >= 600;
 
   const { addYajman, updateYajman } = useYajmans();
+  const { isGuest, isAuthenticated, exitGuestToLogin } = useAuth();
 
   const existingYajman = route.params?.yajman;
   const isEditing = !!existingYajman;
@@ -60,16 +61,26 @@ const YajmanFormScreen = () => {
     const fetchCategories = async () => {
       try {
         const res = await yajmanApi.getCategories();
-        if (res && res.data) {
-          const sorted = res.data.sort((a: YajmanCategory, b: YajmanCategory) =>
-            a.categoryName.localeCompare(b.categoryName)
+        const rawList: YajmanCategory[] =
+          res && Array.isArray(res.data)
+            ? res.data
+            : Array.isArray(res)
+            ? res
+            : [];
+        const sorted = [...rawList].sort((a, b) =>
+          a.categoryName.localeCompare(b.categoryName),
+        );
+        setCategories(sorted);
+        if (!isEditing && sorted.length > 0) {
+          setFormData((prev) =>
+            prev.categoryId && prev.categoryId.length > 0
+              ? prev
+              : {
+                  ...prev,
+                  categoryId: [sorted[0]._id],
+                  category: sorted[0].categoryName,
+                },
           );
-          setCategories(sorted);
-        } else if (Array.isArray(res)) {
-          const sorted = res.sort((a: YajmanCategory, b: YajmanCategory) =>
-            a.categoryName.localeCompare(b.categoryName)
-          );
-          setCategories(sorted);
         }
       } catch (err) {
         console.warn('Failed to fetch categories', err);
@@ -86,7 +97,7 @@ const YajmanFormScreen = () => {
     city: existingYajman?.city || '',
     state: existingYajman?.state || '',
     address: existingYajman?.address || '',
-    category: existingYajman?.category || 'परिवार',
+    category: existingYajman?.category || '',
     categoryId: existingYajman?.categoryId || [],
     yearlyProgramName: existingYajman?.yearlyProgramName || '',
     remark: existingYajman?.remark || '',
@@ -121,6 +132,23 @@ const YajmanFormScreen = () => {
   };
 
   const handleSave = async () => {
+    if (isGuest || !isAuthenticated) {
+      Alert.alert(
+        isHi ? 'लॉगिन आवश्यक है' : 'Login Required',
+        isHi
+          ? 'यजमान डेटा सहेजने के लिए कृपया पहले लॉगिन करें।'
+          : 'Please login first to save Yajman details.',
+        [
+          { text: isHi ? 'रद्द करें' : 'Cancel', style: 'cancel' },
+          {
+            text: isHi ? 'लॉगिन करें' : 'Login',
+            onPress: () => exitGuestToLogin(),
+          },
+        ],
+      );
+      return;
+    }
+
     // Validation
     const newErrors: Record<string, string> = {};
     if (!formData.name.trim()) newErrors.name = 'यजमान का नाम आवश्यक है';
@@ -132,6 +160,15 @@ const YajmanFormScreen = () => {
         type: 'error',
         text1: 'आवश्यक जानकारी भरें',
         text2: 'कृपया नाम और मोबाइल नंबर दर्ज करें',
+      });
+      return;
+    }
+
+    if (categories.length > 0 && (!formData.categoryId || formData.categoryId.length === 0)) {
+      AppNotify.show({
+        type: 'error',
+        text1: isHi ? 'श्रेणी आवश्यक है' : 'Category Required',
+        text2: isHi ? 'कृपया कम से कम एक श्रेणी चुनें' : 'Please select at least one category',
       });
       return;
     }
@@ -228,13 +265,24 @@ const YajmanFormScreen = () => {
     </View>
   );
 
-  // Available categories list
-  const allCategoryNames = Array.from(
-    new Set([
-      ...STANDARD_CATEGORIES,
-      ...categories.map(c => c.categoryName).filter(Boolean),
-    ])
-  );
+  const toggleCategory = (cat: YajmanCategory) => {
+    setFormData((prev) => {
+      const currentIds = Array.isArray(prev.categoryId) ? prev.categoryId : [];
+      const exists = currentIds.includes(cat._id);
+      const nextIds = exists
+        ? currentIds.filter((id) => id !== cat._id)
+        : [...currentIds, cat._id];
+      const nextNames = categories
+        .filter((c) => nextIds.includes(c._id))
+        .map((c) => c.categoryName)
+        .join(', ');
+      return {
+        ...prev,
+        categoryId: nextIds,
+        category: nextNames,
+      };
+    });
+  };
 
   return (
     <KeyboardAvoidingView
@@ -295,34 +343,38 @@ const YajmanFormScreen = () => {
             { required: true }
           )}
 
-          {/* Quick Category Selection matching YajmanListScreen pills */}
+          {/* API-only Multi-Select Category Pills */}
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>{isHi ? 'यजमान श्रेणी' : 'Yajman Category'}</Text>
+            <Text style={styles.label}>
+              {isHi ? 'यजमान श्रेणी (एक से अधिक चुनें)' : 'Yajman Categories (Multi-select)'}
+            </Text>
             <View style={styles.categoryPillsRow}>
-              {allCategoryNames.map(cat => {
-                const isSelected = formData.category === cat;
-                const displayCat = isHi
-                  ? cat
-                  : cat === 'व्यक्तिगत'
-                    ? 'Personal'
-                    : cat === 'परिवार'
-                      ? 'Family'
-                      : cat === 'संस्था'
-                        ? 'Organization'
-                        : cat;
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.categoryPill, isSelected && styles.categoryPillActive]}
-                    onPress={() => setFormData(prev => ({ ...prev, category: cat }))}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[styles.categoryPillText, isSelected && styles.categoryPillTextActive]}>
-                      {displayCat}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+              {categories.length === 0 ? (
+                <Text style={{ fontSize: 11.5, color: '#6B7280' }}>
+                  {isHi ? 'श्रेणियाँ लोड हो रही हैं...' : 'Loading categories...'}
+                </Text>
+              ) : (
+                categories.map((cat) => {
+                  const isSelected = (formData.categoryId || []).includes(cat._id);
+                  return (
+                    <TouchableOpacity
+                      key={cat._id}
+                      style={[
+                        styles.categoryPill,
+                        isSelected && styles.categoryPillActive,
+                        { flexDirection: 'row', alignItems: 'center', gap: 5 },
+                      ]}
+                      onPress={() => toggleCategory(cat)}
+                      activeOpacity={0.7}
+                    >
+                      {isSelected && <Icon name="check" size={12} color={PRIMARY_MAROON} />}
+                      <Text style={[styles.categoryPillText, isSelected && styles.categoryPillTextActive]}>
+                        {cat.categoryName}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
             </View>
           </View>
 
@@ -447,14 +499,14 @@ const YajmanFormScreen = () => {
           {renderDatePicker('yearlyProgramDate', isHi ? 'वार्षिक कार्यक्रम की तिथि' : 'Yearly Program Date')}
         </View>
 
-        <View style={{ height: 30 }} />
+        <View style={{ height: 12 }} />
       </ScrollView>
 
       {/* 3. Bottom Fixed Action Buttons */}
       <View
         style={[
           styles.bottomActionsBar,
-          { paddingBottom: Math.max(insets.bottom + 8, 16) },
+          { paddingBottom: Platform.OS === 'ios' ? Math.max(insets.bottom, 8) : 8 },
         ]}
       >
         <TouchableOpacity
@@ -694,17 +746,17 @@ const styles = StyleSheet.create({
   },
   bottomActionsBar: {
     flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingHorizontal: 14,
+    paddingTop: 8,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
-    gap: 12,
+    gap: 10,
   },
   cancelBtn: {
     flex: 1,
-    height: 42,
-    borderRadius: 10,
+    height: 36,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: BORDER_COLOR,
     backgroundColor: '#FFFFFF',
@@ -712,20 +764,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#4B5563',
   },
   saveBtn: {
     flex: 2,
-    height: 42,
-    borderRadius: 10,
+    height: 36,
+    borderRadius: 8,
     backgroundColor: PRIMARY_MAROON,
     justifyContent: 'center',
     alignItems: 'center',
   },
   saveBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#FFFFFF',
   },

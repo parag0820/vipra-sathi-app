@@ -75,6 +75,18 @@ export const authApi = {
     return res.data;
   },
 
+  /** GET /auth/get-by-id/:id */
+  getById: async (id: string): Promise<any> => {
+    const res = await axiosInstance.get(`/auth/get-by-id/${id}`);
+    return res.data;
+  },
+
+  /** PUT /auth/update/:id */
+  updateById: async (id: string, data: Record<string, any>): Promise<any> => {
+    const res = await axiosInstance.put(`/auth/update/${id}`, data);
+    return res.data;
+  },
+
   /** GET /auth/health */
   health: async (): Promise<any> => {
     const res = await axiosInstance.get('/auth/health');

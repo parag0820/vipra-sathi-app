@@ -5,9 +5,12 @@ import { AppNotify } from '../utils/appNotify';
 import { useAuth } from '../context/AuthContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getValidUserId, isValidMongoId } from '../utils/objectId';
+import { authApi } from '../api/auth';
+
+const GUEST_YAJMAN_STORAGE_KEY = '@guest_yajmans_data';
 
 export const useYajmans = () => {
-  const { user } = useAuth();
+  const { user, isGuest, isAuthenticated } = useAuth();
   const [yajmans, setYajmans] = useState<Yajman[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -66,10 +69,43 @@ export const useYajmans = () => {
     return payload;
   };
 
-  // Load yajmans from API
-  const loadYajmans = useCallback(async () => {
+  const resolveBackendUserId = useCallback(async (candidate?: string): Promise<string> => {
+    if (candidate && isValidMongoId(candidate)) {
+      return candidate.trim();
+    }
     const rawId = user?.id || (user as any)?._id || (user as any)?.userId;
-    const effectiveUserId = await getValidUserId(rawId);
+    if (rawId && isValidMongoId(rawId)) {
+      return rawId.trim();
+    }
+    try {
+      const token = await AsyncStorage.getItem('auth_token');
+      if (token) {
+        const meRes = await authApi.getMe();
+        const meUser = meRes?.data?.user || meRes?.user || meRes?.data || meRes;
+        const meId = meUser?._id || meUser?.id;
+        if (meId && isValidMongoId(meId)) {
+          await AsyncStorage.setItem('user_id', meId);
+          return meId;
+        }
+      }
+    } catch {
+      // fallback to stored/generated id
+    }
+    return getValidUserId(rawId);
+  }, [user]);
+
+  // Load yajmans from API only (delete any stale local Yajman storage)
+  const loadYajmans = useCallback(async () => {
+    AsyncStorage.removeItem(GUEST_YAJMAN_STORAGE_KEY).catch(() => {});
+
+    if (isGuest || !isAuthenticated) {
+      setYajmans([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
+    const effectiveUserId = await resolveBackendUserId();
 
     try {
       setIsLoading(true);
@@ -82,33 +118,39 @@ export const useYajmans = () => {
       } else {
         setYajmans([]);
       }
-    } catch (err) {
-      console.error('Failed to load yajmans:', err);
-      setError('Failed to load yajmans');
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        setYajmans([]);
+      } else {
+        console.error('Failed to load yajmans:', err);
+        setError('Failed to load yajmans');
+      }
     } finally {
       setIsLoading(false);
     }
-  }, [user?.id]);
+  }, [isGuest, isAuthenticated, resolveBackendUserId]);
 
   useEffect(() => {
     loadYajmans();
   }, [loadYajmans]);
 
   const addYajman = async (yajmanData: Omit<Yajman, 'id' | 'createdAt' | 'updatedAt'>) => {
-    try {
-      const rawId = user?.id || (user as any)?._id || (user as any)?.userId || (yajmanData as any)?.userId;
-      const resolvedUserId = await getValidUserId(rawId);
+    if (isGuest || !isAuthenticated) {
+      throw new Error('LOGIN_REQUIRED');
+    }
 
+    try {
+      const resolvedUserId = await resolveBackendUserId((yajmanData as any)?.userId);
       const payload = mapYajmanToApi(yajmanData, resolvedUserId) as YajmanApiPayload;
       payload.userId = resolvedUserId;
       const response = await yajmanApi.create(payload);
-      
+
       AppNotify.show({
         type: 'success',
         text1: 'Success',
         text2: 'Yajman entry created successfully',
       });
-      
+
       await loadYajmans(); // Refresh list from server
       return response;
     } catch (err) {
@@ -118,16 +160,21 @@ export const useYajmans = () => {
   };
 
   const updateYajman = async (id: string, yajmanData: Partial<Yajman>) => {
+    if (isGuest || !isAuthenticated) {
+      throw new Error('LOGIN_REQUIRED');
+    }
+
     try {
-      const payload = mapYajmanToApi(yajmanData);
+      const resolvedUserId = await resolveBackendUserId((yajmanData as any)?.userId);
+      const payload = mapYajmanToApi(yajmanData, resolvedUserId);
       await yajmanApi.update(id, payload);
-      
+
       AppNotify.show({
         type: 'success',
         text1: 'Success',
         text2: 'Yajman entry updated successfully',
       });
-      
+
       await loadYajmans();
     } catch (err) {
       console.error('Failed to update yajman:', err);
@@ -136,6 +183,10 @@ export const useYajmans = () => {
   };
 
   const deleteYajman = async (id: string) => {
+    if (isGuest || !isAuthenticated) {
+      throw new Error('LOGIN_REQUIRED');
+    }
+
     try {
       await yajmanApi.delete(id);
       AppNotify.show({
